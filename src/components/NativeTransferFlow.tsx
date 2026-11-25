@@ -175,7 +175,7 @@ export const NativeTransferFlow: React.FC<NativeTransferFlowProps> = ({
           className="absolute inset-0 bg-black/45 transition-opacity"
           aria-hidden="true"
         />
-        <div className="relative z-10 bg-white rounded-t-[28px] px-5 pt-5 pb-8 shadow-2xl animate-msg-in">
+        <div className="relative z-10 bg-white rounded-t-[28px] px-5 pt-5 pb-8 shadow-2xl">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-[20px] font-extrabold text-[#1E2538]">Transferir</h2>
             <button

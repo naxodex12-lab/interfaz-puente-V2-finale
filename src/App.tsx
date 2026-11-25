@@ -81,6 +81,14 @@ export default function App() {
   const [slowSpeech, setSlowSpeech] = useState(false);
   const slowSpeechRef = useRef(false);
   const [fontSizeMode, setFontSizeMode] = useState<'normal' | 'large' | 'xlarge'>('normal');
+  const lastChangeRef = useRef<
+    | { kind: 'voice'; prev: 'es-CL-CatalinaNeural' | 'es-CL-LorenzoNeural' }
+    | { kind: 'contrast'; prev: boolean }
+    | { kind: 'font_size'; prev: 'normal' | 'large' | 'xlarge' }
+    | { kind: 'slow_speech'; prev: boolean }
+    | null
+  >(null);
+  const fallbackCountRef = useRef(0);
   const [pendingBillToPay, setPendingBillToPay] = useState<UtilityBill | null>(null);
   const pendingBillToPayRef = useRef<UtilityBill | null>(null);
 
@@ -1261,11 +1269,123 @@ export default function App() {
         assumeThousandsForSmallBare: isAmountContext,
       });
 
+      // 0. Memoria contextual: "no me gustó", "ponlo como antes", "déjalo como estaba", "deshacer"
+      if (intent === 'undo_last') {
+        appendUserMessage(raw);
+        const last = lastChangeRef.current;
+        if (last) {
+          lastChangeRef.current = null;
+          if (last.kind === 'voice') {
+            assistantVoiceRef.current = last.prev;
+            setAssistantVoice(last.prev);
+            const label = last.prev === 'es-CL-LorenzoNeural' ? 'Lorenzo' : 'Catalina';
+            showToast(`Voz restaurada: ${label}`);
+            await appendAssistantMessage(
+              `¡Listo! Ya volví a poner la voz de ${label} como estaba antes. ¿En qué seguimos ahora?`,
+              `Listo, ya volví a poner la voz de ${label} como estaba antes. ¿En qué seguimos ahora?`,
+              'none'
+            );
+            return;
+          }
+          if (last.kind === 'contrast') {
+            setHighContrast(last.prev);
+            showToast(last.prev ? 'Modo alto contraste restaurado' : 'Modo normal restaurado');
+            await appendAssistantMessage(
+              last.prev
+                ? '¡Listo! Volví a activar el modo alto contraste como estaba antes. ¿En qué seguimos?'
+                : '¡Listo! Volví a dejar la pantalla en modo normal como estaba antes. ¿En qué seguimos?',
+              last.prev
+                ? 'Listo, volví a dejar el modo alto contraste como estaba antes.'
+                : 'Listo, volví a dejar la pantalla normal como estaba antes.',
+              'none'
+            );
+            return;
+          }
+          if (last.kind === 'font_size') {
+            setFontSizeMode(last.prev);
+            showToast('Tamaño de letra restaurado');
+            await appendAssistantMessage(
+              '¡Listo! Volví a dejar el tamaño de la letra exactamente como estaba antes. ¿En qué te ayudo?',
+              'Listo, volví a dejar el tamaño de la letra exactamente como estaba antes.',
+              'none'
+            );
+            return;
+          }
+          if (last.kind === 'slow_speech') {
+            slowSpeechRef.current = last.prev;
+            setSlowSpeech(last.prev);
+            showToast('Velocidad de voz restaurada');
+            await appendAssistantMessage(
+              '¡Listo! Volví a dejar la velocidad de mi voz exactamente como estaba antes.',
+              'Listo, volví a dejar la velocidad de mi voz como estaba antes.',
+              'none'
+            );
+            return;
+          }
+        }
+        if (selectedContact && amount) {
+          await handleModifyDetails();
+          return;
+        }
+        if (selectedContact) {
+          await handleRejectRecipient();
+          return;
+        }
+        await appendAssistantMessage(
+          '¡Tranquilo(a)! No hemos confirmado ninguna operación ni descontado nada. Dime con calma si quieres cambiar la voz, la pantalla o hacer alguna consulta.',
+          'Tranquilo, no hemos cambiado ni descontado nada. Dime con calma qué te gustaría ajustar o hacer.',
+          'none'
+        );
+        return;
+      }
+
+      // 0-silencio: dejar de hablar
+      if (intent === 'mute_speech') {
+        appendUserMessage(raw);
+        cancelSpeech();
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: createUniqueId('sys_mute'),
+            sender: 'assistant',
+            text: 'Entendido, guardo silencio. Cuando necesites que te hable de nuevo, toca el micrófono o el botón “Escuchar” en cualquier mensaje.',
+            timestamp: 'Ahora',
+            widgetType: 'none',
+          },
+        ]);
+        setAssistantStatus('idle');
+        setAssistantStatusText('TOCA PARA HABLAR');
+        return;
+      }
+
+      // 0-volumen: "no te escucho", "habla más fuerte"
+      if (intent === 'volume_help') {
+        appendUserMessage(raw);
+        await appendAssistantMessage(
+          'Si me escuchas bajito, prueba subir el volumen con el botón lateral de tu celular o computador. También puedes leer todo aquí en grande o decirme “agranda la letra”.',
+          'Si me escuchas bajito, prueba subir el volumen con el botón de tu celular o computador. También puedes leer todo aquí en pantalla.',
+          'none'
+        );
+        return;
+      }
+
+      // 0-pausa: "espérame", "un momento"
+      if (intent === 'wait_pause') {
+        appendUserMessage(raw);
+        await appendAssistantMessage(
+          '¡Claro que sí! Tómate todo el tiempo que necesites, aquí te espero sin ningún apuro. Cuando estés listo(a), toca el micrófono.',
+          'Claro que sí, tómate todo el tiempo que necesites, aquí te espero sin apuro.',
+          'none'
+        );
+        return;
+      }
+
       // 0a. Confirmación por voz del widget de modo alto contraste ("sí" / "no")
       if (latestWidgetTypeRef.current === 'contrast_confirm' && (yn === 'yes' || yn === 'no')) {
         appendUserMessage(raw);
         markLatestWidgetCompleted();
         if (yn === 'yes') {
+          lastChangeRef.current = { kind: 'contrast', prev: highContrast };
           const nextState = !highContrast;
           setHighContrast(nextState);
           showToast(nextState ? 'Modo alto contraste activado' : 'Modo normal restaurado');
@@ -1291,23 +1411,30 @@ export default function App() {
       // 0b. Cambio de voz dentro de la interfaz ("no me gusta tu voz", "voz masculina", "voz femenina")
       if (intent === 'change_voice') {
         appendUserMessage(raw);
+        const prevVoice = assistantVoiceRef.current;
         const wantsMale = /\b(masculin\w*|hombre|varon|lorenzo)\b/.test(t);
         const wantsFemale = /\b(femenin\w*|mujer|catalina)\b/.test(t);
         const nextVoice: 'es-CL-CatalinaNeural' | 'es-CL-LorenzoNeural' = wantsMale
           ? 'es-CL-LorenzoNeural'
           : wantsFemale
           ? 'es-CL-CatalinaNeural'
-          : assistantVoiceRef.current === 'es-CL-CatalinaNeural'
+          : prevVoice === 'es-CL-CatalinaNeural'
           ? 'es-CL-LorenzoNeural'
           : 'es-CL-CatalinaNeural';
 
+        lastChangeRef.current = { kind: 'voice', prev: prevVoice };
         assistantVoiceRef.current = nextVoice;
         setAssistantVoice(nextVoice);
         const voiceLabel = nextVoice === 'es-CL-LorenzoNeural' ? 'Lorenzo (voz masculina)' : 'Catalina (voz femenina)';
+        const expressedDislike = /\b(no me gusta|fea|molesta|horrible|mala|malo)\b/.test(t);
 
         await appendAssistantMessage(
-          `¡Oh, lamento escuchar eso! Con gusto cambié ahora mismo a ${voiceLabel} para que te sientas más cómodo(a). También puedes cambiarla cuando quieras aquí:`,
-          `Oh, lamento escuchar eso. Con gusto cambié mi voz a ${voiceLabel} para que te sientas más cómodo. Si prefieres otra, puedes elegirla aquí abajo.`,
+          expressedDislike
+            ? `¡Oh, lamento escuchar eso! Con gusto cambié ahora mismo a ${voiceLabel} para que te sientas más cómodo(a). Si prefieres la anterior, solo dime “ponlo como antes” o elige aquí:`
+            : `¡Con mucho gusto! Ya cambié ahora mismo a ${voiceLabel} para que te sientas más cómodo(a). Si prefieres la anterior, solo dime “ponlo como antes” o elige aquí:`,
+          expressedDislike
+            ? `Oh, lamento escuchar eso. Con gusto cambié mi voz a ${voiceLabel} para que te sientas más cómodo. Si prefieres la anterior, solo dime ponlo como antes.`
+            : `Con mucho gusto. Ya cambié mi voz a ${voiceLabel} para que te sientas más cómodo. Si prefieres la anterior, solo dime ponlo como antes.`,
           'voice_switcher'
         );
         return;
@@ -1331,8 +1458,10 @@ export default function App() {
       // 0d. Modo escuchar más lento / velocidad normal
       if (intent === 'slower_speech') {
         appendUserMessage(raw);
+        const prevSlow = slowSpeechRef.current;
         const wantsNormal = /\b(velocidad normal|habla normal|mas rapido)\b/.test(t);
         const nextSlow = wantsNormal ? false : true;
+        lastChangeRef.current = { kind: 'slow_speech', prev: prevSlow };
         slowSpeechRef.current = nextSlow;
         setSlowSpeech(nextSlow);
         await appendAssistantMessage(
@@ -1366,12 +1495,14 @@ export default function App() {
       // 0f. Agrandar o achicar la letra
       if (intent === 'font_size') {
         appendUserMessage(raw);
+        const prevSize = fontSizeMode;
         const wantsSmaller = /\b(chica|pequena|achica\w*|normal)\b/.test(t);
         const nextMode: 'normal' | 'large' | 'xlarge' = wantsSmaller
           ? 'normal'
           : fontSizeMode === 'normal'
           ? 'large'
           : 'xlarge';
+        lastChangeRef.current = { kind: 'font_size', prev: prevSize };
         setFontSizeMode(nextMode);
         const label =
           nextMode === 'xlarge'
@@ -1388,7 +1519,413 @@ export default function App() {
         return;
       }
 
-      // 1. Emergencias: pérdida, robo, bloqueo de tarjeta o sospecha de estafa -> abre widget interactivo en el chat
+      // 0g. Meta-preguntas ("¿quién eres?", "¿esto es seguro?", "¿guardas mis claves?", "¿qué puedes hacer?")
+      if (intent === 'who_are_you') {
+        appendUserMessage(raw);
+        if (/\b(clave|seguro)\b/.test(t)) {
+          await appendAssistantMessage(
+            '¡Sí, es completamente seguro! Nunca te pediré tus claves por voz ni las guardo. Cada transferencia o pago requiere que tú autorices directamente al final con tu clave BE Pass, huella o rostro (BE Face).',
+            'Sí, es completamente seguro. Nunca te pediré tus claves por voz ni las guardo. Siempre autorizas tú al final con B E Pass, huella o rostro.',
+            'none'
+          );
+        } else {
+          await appendAssistantMessage(
+            'Soy tu asistente guiado de BancoEstado (Interfaz Puente). Estoy diseñado para acompañarte paso a paso con calma:\n• Transferir dinero\n• Pagar cuentas (luz, agua, celular, gas)\n• Consultar saldo, pensión, ahorros y movimientos\n• Bloquear tu tarjeta en emergencias\n• Adaptar la voz, velocidad, tamaño de letra y alto contraste',
+            'Soy tu asistente guiado de Banco Estado. Puedo ayudarte paso a paso a transferir dinero, pagar tus cuentas de luz o agua, revisar tu saldo, tu pensión o tus movimientos, bloquear tu tarjeta y adaptar la voz o el tamaño de letra.',
+            'none'
+          );
+        }
+        return;
+      }
+
+      // 0h. Consultas inteligentes sobre boletas ("¿cuánto debo de luz?", "¿ya pagué el agua?", "¿cuál vence primero?", "¿me alcanza para todas?")
+      if (intent === 'bill_inquiry') {
+        appendUserMessage(raw);
+        if (hasAny(t, ['numero de cliente', 'donde veo el numero', 'donde esta el numero'])) {
+          await appendAssistantMessage(
+            'Tu número de cliente aparece siempre en la esquina superior derecha de tu boleta de papel o correo electrónico (en algunos servicios es tu mismo RUT sin puntos).',
+            'Tu número de cliente aparece en la esquina superior derecha de tu boleta. En algunos servicios es tu mismo rut sin puntos.',
+            'none'
+          );
+          return;
+        }
+
+        const pending = utilityBills.filter((b) => !b.paid);
+        const targetBill = utilityBills.find(
+          (b) =>
+            ((t.includes('luz') || t.includes('enel')) && b.category === 'Luz') ||
+            ((t.includes('agua') || t.includes('andinas')) && b.category === 'Agua') ||
+            ((t.includes('celular') || t.includes('telefono') || t.includes('entel')) &&
+              b.category === 'Telecomunicaciones') ||
+            ((t.includes('gas') || t.includes('metrogas')) && b.category === 'Gas')
+        );
+
+        if (targetBill) {
+          if (targetBill.paid) {
+            await appendAssistantMessage(
+              `✅ ¡Sí! Tu cuenta de ${targetBill.alias} (${targetBill.provider}) por ${money(targetBill.amount)} ya está pagada y al día.`,
+              `Sí, tranquilo. Tu cuenta de ${targetBill.alias} en ${targetBill.provider} ya está pagada y al día.`,
+              'none'
+            );
+            return;
+          }
+          const canAfford = balance >= targetBill.amount;
+          const remainingAfter = balance - targetBill.amount;
+          await appendAssistantMessage(
+            `Tu cuenta de ${targetBill.alias} (${targetBill.provider}) está pendiente por ${money(targetBill.amount)} (${targetBill.dueDate}).\n\n${
+              canAfford
+                ? `Con tu saldo actual de ${money(balance)}, sí te alcanza y te quedarían ${money(remainingAfter)}. Puedes pagarla aquí abajo:`
+                : `Tu saldo actual es de ${money(balance)}, por lo que faltan ${money(targetBill.amount - balance)} para cubrirla.`
+            }`,
+            `Tu cuenta de ${targetBill.alias} en ${targetBill.provider} está pendiente por ${spokenMoney(targetBill.amount)}. ${
+              canAfford
+                ? `Sí te alcanza con tu saldo actual y te quedarían ${spokenMoney(remainingAfter)}. Si quieres pagarla ahora, tócala abajo.`
+                : `Con tu saldo actual todavía no alcanza para cubrirla.`
+            }`,
+            'pay_services'
+          );
+          return;
+        }
+
+        if (pending.length === 0) {
+          await appendAssistantMessage(
+            '¡Excelente noticia! Todas tus cuentas inscritas están pagadas y al día.',
+            'Excelente noticia, todas tus cuentas inscritas ya están pagadas y al día.',
+            'none'
+          );
+          return;
+        }
+
+        if (hasAny(t, ['cual vence primero', 'cual cuenta vence', 'vence primero'])) {
+          const firstDue = pending[0];
+          await appendAssistantMessage(
+            `La cuenta más próxima a vencer es ${firstDue.alias} (${firstDue.provider}) por ${money(firstDue.amount)}, que ${firstDue.dueDate.toLowerCase()}. Puedes pagarla aquí abajo:`,
+            `La cuenta que vence primero es ${firstDue.alias} en ${firstDue.provider}, por ${spokenMoney(firstDue.amount)}, y ${firstDue.dueDate}. Puedes pagarla aquí abajo.`,
+            'pay_services'
+          );
+          return;
+        }
+
+        const totalPending = pending.reduce((acc, b) => acc + b.amount, 0);
+        const canAffordAll = balance >= totalPending;
+        const listStr = pending
+          .map((b) => `• ${b.alias} (${b.provider}): ${money(b.amount)} — ${b.dueDate}`)
+          .join('\n');
+        await appendAssistantMessage(
+          `Tienes ${pending.length} cuentas pendientes por un total de ${money(totalPending)}:\n${listStr}\n\n${
+            canAffordAll
+              ? `Con tu saldo de ${money(balance)} sí te alcanza para pagarlas todas (te quedarían ${money(balance - totalPending)}).`
+              : `Tu saldo actual es ${money(balance)}, así que puedes elegir cuáles pagar primero:`
+          }`,
+          `Tienes ${pending.length} cuentas pendientes por un total de ${spokenMoney(totalPending)}. ${
+            canAffordAll
+              ? `Con tu saldo actual sí te alcanza para pagarlas todas y te quedarían ${spokenMoney(balance - totalPending)}.`
+              : `Con tu saldo actual puedes elegir cuáles pagar primero aquí abajo.`
+          }`,
+          'pay_services'
+        );
+        return;
+      }
+
+      // 0h2. Patrimonio total ("¿sumando todo cuánta plata tengo?")
+      if (intent === 'total_wealth') {
+        appendUserMessage(raw);
+        const savingsAmount = 307529;
+        const totalWealth = balance + savingsAmount;
+        await appendAssistantMessage(
+          `Sumando tus dos cuentas tienes un total de ${money(totalWealth)}:\n• CuentaRUT disponible: ${money(balance)}\n• Ahorro Plazo Vivienda: ${money(savingsAmount)}`,
+          `Sumando tus dos cuentas tienes en total ${spokenMoney(totalWealth)}: ${spokenMoney(balance)} en tu Cuenta rut y trescientos siete mil quinientos veintinueve pesos en tu cuenta de ahorro.`,
+          'none'
+        );
+        return;
+      }
+
+      // 0h3. Simulación de saldo antes de transferir ("¿cuánto me quedaría si transfiero 30 lucas?")
+      if (intent === 'simulate_transfer') {
+        appendUserMessage(raw);
+        if (detectedAmount && detectedAmount > 0) {
+          if (detectedAmount > balance) {
+            await appendAssistantMessage(
+              `Tu saldo disponible actual es de ${money(balance)}, así que para ${money(detectedAmount)} te faltarían ${money(detectedAmount - balance)}. No hemos realizado ninguna operación.`,
+              `Tu saldo disponible es de ${spokenMoney(balance)}, así que todavía faltan ${spokenMoney(detectedAmount - balance)} para cubrir ese monto. Tranquilo, no hemos descontado nada.`,
+              'none'
+            );
+          } else {
+            const left = balance - detectedAmount;
+            await appendAssistantMessage(
+              `Si transfieres o pagas ${money(detectedAmount)}, te quedarían ${money(left)} disponibles en tu CuentaRUT.\n\nNo hemos descontado nada todavía. Si quieres hacer la transferencia, dime “quiero transferir”.`,
+              `Si envías ${spokenMoney(detectedAmount)}, te quedarían ${spokenMoney(left)} en tu Cuenta rut. No hemos descontado nada todavía.`,
+              'none'
+            );
+          }
+        } else {
+          await appendAssistantMessage(
+            `Tu saldo disponible en CuentaRUT es de ${money(balance)}. Dime un monto (por ejemplo “si transfiero 20 lucas cuánto me queda”) y te hago el cálculo al instante.`,
+            `Tu saldo disponible es de ${spokenMoney(balance)}. Dime un monto y te hago el cálculo al instante.`,
+            'none'
+          );
+        }
+        return;
+      }
+
+      // 0h4. Último movimiento hablado ("¿qué fue lo último que pagué?", "¿cuál fue mi último depósito?")
+      if (intent === 'last_movement_query') {
+        appendUserMessage(raw);
+        const asksDeposit = /\b(deposito|abono|depositaron)\b/.test(t);
+        const targetMov = asksDeposit
+          ? movements.find((m) => m.type === 'abono')
+          : movements.find((m) => m.type === 'cargo') || movements[0];
+        if (targetMov) {
+          const kindWord = targetMov.type === 'abono' ? 'depósito' : 'pago o transferencia';
+          await appendAssistantMessage(
+            `Tu último ${kindWord} registrado es “${targetMov.title}” (${targetMov.counterpartyName}) por ${money(targetMov.amount)}. Aquí tienes tus movimientos recientes:`,
+            `Tu último ${kindWord} registrado es ${targetMov.title}, por ${spokenMoney(targetMov.amount)}. Aquí te muestro tus movimientos recientes.`,
+            'recent_movements',
+            { filter: asksDeposit ? 'abonos' : 'todos' }
+          );
+        } else {
+          await appendAssistantMessage(
+            'Todavía no hay movimientos recientes registrados en tu cuenta.',
+            'Todavía no hay movimientos recientes registrados en tu cuenta.',
+            'none'
+          );
+        }
+        return;
+      }
+
+      // 0h5. Fecha y hora actual
+      if (intent === 'date_time') {
+        appendUserMessage(raw);
+        const now = new Date();
+        const fecha = now.toLocaleDateString('es-CL', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+        });
+        const hora = now.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+        await appendAssistantMessage(
+          `Hoy es ${fecha} y son las ${hora} horas.`,
+          `Hoy es ${fecha} y son las ${hora}.`,
+          'none'
+        );
+        return;
+      }
+
+      // 0h6. Traductor de jerga bancaria y dudas frecuentes
+      if (intent === 'glossary_help') {
+        appendUserMessage(raw);
+        if (t.includes('digito verificador')) {
+          await appendAssistantMessage(
+            'El dígito verificador es simplemente el último número (o la letra K) que va después del guion en tu RUT. Por ejemplo, en 12.345.678-9, el dígito verificador es el 9.',
+            'El dígito verificador es el último número, o la letra K, que va después del guion en el rut.',
+            'none'
+          );
+        } else if (t.includes('alias')) {
+          await appendAssistantMessage(
+            'El alias es solo un apodo corto y fácil de recordar que tú le pones a una cuenta o contacto (por ejemplo “Luz casa” o “Hija”). Es opcional.',
+            'El alias es solo un apodo corto para recordar más fácil una cuenta o persona, como Luz casa. Es opcional.',
+            'none'
+          );
+        } else if (t.includes('mensaje')) {
+          await appendAssistantMessage(
+            'El mensaje es una nota breve opcional para que la otra persona sepa de qué es la transferencia (por ejemplo “Almuerzo” o “Arriendo”). Puedes dejarlo en blanco si prefieres.',
+            'El mensaje es una nota opcional, como Almuerzo o Arriendo. Si prefieres puedes dejarlo vacío.',
+            'none'
+          );
+        } else if (t.includes('bloqueo')) {
+          await appendAssistantMessage(
+            '• Bloqueo temporal: apaga tu tarjeta mientras la buscas en casa, y puedes volver a activarla cuando aparezca.\n• Bloqueo permanente: es definitivo en caso de robo o pérdida en la calle, y luego pides una tarjeta nueva.',
+            'El bloqueo temporal apaga tu tarjeta mientras la buscas y luego puedes reactivarla. El bloqueo permanente es definitivo por robo o pérdida y requiere pedir una tarjeta nueva.',
+            'card_block'
+          );
+        } else if (/\b(anular|devolver|cancelar)\b/.test(t)) {
+          await appendAssistantMessage(
+            'Una transferencia ya autorizada y enviada se acredita al instante y no se puede anular desde la aplicación. Si hubo un error, contacta a la persona destinataria o llama a BancoEstado al 600 200 7000 para recibir orientación.',
+            'Una transferencia ya confirmada llega al instante y no se puede anular sola desde la aplicación. Si hubo un error, contacta a la persona o llama al 600 200 7000.',
+            'none'
+          );
+        } else {
+          await appendAssistantMessage(
+            'Las transferencias en Chile llegan al instante, en pocos segundos, tanto a otras cuentas BancoEstado como a otros bancos.',
+            'No se demora nada, las transferencias llegan al instante, en pocos segundos.',
+            'none'
+          );
+        }
+        return;
+      }
+
+      // 0h7. Desbloquear tarjeta por voz ("ya encontré mi tarjeta, desbloquéala")
+      if (intent === 'unblock_card') {
+        appendUserMessage(raw);
+        if (isCardPermBlocked) {
+          await appendAssistantMessage(
+            'Tu Tarjeta CuentaRUT tiene un bloqueo permanente, por lo que por seguridad no puede reactivarse. Puedes pedir una tarjeta nueva en Tarjeta CuentaRUT → Reposición y activación o en sucursal.',
+            'Tu Tarjeta Cuenta rut tiene bloqueo permanente y por seguridad no puede reactivarse. Puedes pedir una nueva en Reposición y activación o en sucursal.',
+            'card_block'
+          );
+        } else if (isCardTempBlocked) {
+          setIsCardTempBlocked(false);
+          await appendAssistantMessage(
+            '¡Qué alivio que apareció! Ya desbloqueé tu Tarjeta CuentaRUT **** 1706 y está activa nuevamente para usarla con normalidad.',
+            'Qué alivio que apareció. Ya desbloqueé tu Tarjeta Cuenta rut y está activa nuevamente.',
+            'card_block'
+          );
+        } else {
+          await appendAssistantMessage(
+            'Tu Tarjeta CuentaRUT **** 1706 ya se encuentra activa y lista para usar.',
+            'Tu Tarjeta Cuenta rut ya está activa y funcionando normalmente.',
+            'card_block'
+          );
+        }
+        return;
+      }
+
+      // 0h8. Problemas con cámara o huella
+      if (intent === 'biometric_fallback') {
+        appendUserMessage(raw);
+        await appendAssistantMessage(
+          '¡No hay ningún problema! Nunca estás obligado(a) a usar la cámara ni la huella: siempre puedes autorizar con calma escribiendo tu clave de 6 números BE Pass.',
+          'No hay ningún problema. Nunca es obligatorio usar la cámara ni la huella; siempre puedes autorizar con tu clave de seis números B E Pass.',
+          'none'
+        );
+        return;
+      }
+
+      // 0h9. ¿Esto es gratis / me cobran por usar el asistente?
+      if (intent === 'is_it_free') {
+        appendUserMessage(raw);
+        await appendAssistantMessage(
+          '¡Es 100% gratuito! Usar este asistente guiado de BancoEstado no tiene ningún costo ni comisión extra para ti.',
+          'Es cien por ciento gratuito. Usar este asistente guiado de Banco Estado no tiene ningún costo extra para ti.',
+          'none'
+        );
+        return;
+      }
+
+      // 0h10. Miedo a cerrar sesión o salir de la app
+      if (intent === 'logout_fear') {
+        appendUserMessage(raw);
+        await appendAssistantMessage(
+          '¡Tranquilo(a)! Cerrar sesión o salir de la aplicación jamás borra tu cuenta ni tu dinero; tu saldo sigue 100% protegido en BancoEstado.\n\nPara cerrar sesión, vuelve al Inicio, toca las tres rayitas (☰) arriba a la derecha y elige “Cerrar sesión”.',
+          'Tranquilo, cerrar sesión o salir de la aplicación jamás borra tu cuenta ni tu dinero. Para cerrar sesión, toca las tres rayitas arriba a la derecha en Inicio y elige Cerrar sesión.',
+          'none'
+        );
+        return;
+      }
+
+      // 0h11. Cómo usar la app / notificaciones
+      if (intent === 'app_tutorial') {
+        appendUserMessage(raw);
+        if (t.includes('notificacion') || t.includes('aviso')) {
+          await appendAssistantMessage(
+            'Para volver a recibir avisos de tus depósitos y pagos, vuelve al Inicio, toca el menú de tres rayitas (☰) arriba a la derecha → “Ajustes de App” → “Sincronizar notificaciones”.',
+            'Para recibir tus avisos de nuevo, abre el menú de las tres rayitas arriba a la derecha, entra a Ajustes de App y toca Sincronizar notificaciones.',
+            'none'
+          );
+        } else {
+          await appendAssistantMessage(
+            '¡No te preocupes si no usas mucho la tecnología, aquí vamos paso a paso!\n• Abajo tienes 4 botones: Inicio (tus saldos), Transferir, Seguridad y Más.\n• En el menú ☰ arriba a la derecha tienes “Conoce tu App” con una guía ilustrada.\n• Y cuando quieras ayuda guiada, solo toca mi botón (?) y háblame.',
+            'No te preocupes si no usas mucho la tecnología, aquí vamos paso a paso. Abajo tienes Inicio, Transferir, Seguridad y Más, y en el menú de las tres rayitas tienes Conoce tu App. Y siempre que quieras ayuda, solo háblame aquí.',
+            'none'
+          );
+        }
+        return;
+      }
+
+      // 0i. Gestión de Tarjeta CuentaRUT (ver datos/CVV, suscripciones, uso internacional, reposición)
+      if (intent === 'card_details') {
+        appendUserMessage(raw);
+        await appendAssistantMessage(
+          'Para ver el número completo y código CVV de tu Tarjeta CuentaRUT, revisar tus suscripciones (Netflix, Spotify), activar uso internacional o pedir reposición, toca la tarjeta CuentaRUT **** 1706 en el Inicio.\n\nPor tu seguridad, siempre te pedirá verificar con Biometría o BE Pass antes de mostrar los números.',
+          'Para ver los datos de tu Tarjeta Cuenta rut, tus suscripciones, el uso internacional o pedir una reposición, vuelve al inicio y toca tu Tarjeta Cuenta rut. Por seguridad siempre pedirá tu huella, rostro o clave B E Pass.',
+          'none'
+        );
+        return;
+      }
+
+      // 0j. Dudas sobre transferencias (comisiones, topes, entre mis cuentas)
+      if (intent === 'transfer_faq') {
+        appendUserMessage(raw);
+        if (/\b(comision|cobran)\b/.test(t)) {
+          await appendAssistantMessage(
+            'Las transferencias desde tu CuentaRUT hacia otras cuentas BancoEstado tienen costo $0 (gratis). Hacia otros bancos la comisión habitual es de $300.',
+            'Transferir desde tu Cuenta rut a otras cuentas de Banco Estado es gratis, costo cero pesos. A otros bancos normalmente cuesta trescientos pesos.',
+            'none'
+          );
+        } else if (hasAny(t, ['entre mis cuentas', 'a mi otra cuenta', 'a mi ahorro'])) {
+          await appendAssistantMessage(
+            'Para traspasar dinero entre tu CuentaRUT y tu cuenta de ahorro Plazo Vivienda, vuelve al Inicio y toca “Transferir” abajo → “Entre mis cuentas”. No tiene comisión.',
+            'Para traspasar dinero entre tus propias cuentas, toca Transferir en la barra de abajo y elige Entre mis cuentas. Es gratis y al instante.',
+            'none'
+          );
+        } else {
+          await appendAssistantMessage(
+            'Con tu CuentaRUT puedes transferir hasta $100.000 durante las primeras 24 horas a un destinatario nuevo, y luego hasta $1.000.000 diario a contactos guardados.',
+            'Con tu Cuenta rut puedes transferir hasta cien mil pesos a un contacto nuevo el primer día, y luego hasta un millón diario a tus contactos guardados.',
+            'none'
+          );
+        }
+        return;
+      }
+
+      // 0k. Trámites chilenos (FONASA, bip!, horario del banco, hablar con un ejecutivo)
+      if (intent === 'chile_tramites') {
+        appendUserMessage(raw);
+        if (/\b(fonasa)\b/.test(t)) {
+          await appendAssistantMessage(
+            'Los bonos FONASA puedes pagarlos con tu CuentaRUT en CajaVecina, sucursales o en fonasa.cl usando PagoRUT. Si quieres buscar la CajaVecina más cercana, abre el menú ☰ arriba a la derecha → “Red de atención”.',
+            'Los bonos de Fonasa puedes pagarlos con tu Cuenta rut en Caja Vecina o en internet. Puedes buscar la Caja Vecina más cercana en Red de atención.',
+            'none'
+          );
+        } else if (/\b(bip)\b/.test(t)) {
+          await appendAssistantMessage(
+            'Puedes recargar tu tarjeta bip! con tu CuentaRUT desde la sección “Más” → Pasaje QR / Transporte, o en cualquier CajaVecina cercana.',
+            'Puedes recargar tu tarjeta bip en la sección Más de la aplicación o en cualquier Caja Vecina cercana.',
+            'none'
+          );
+        } else if (/\b(horario|cierra|abre)\b/.test(t)) {
+          await appendAssistantMessage(
+            'Las sucursales BancoEstado atienden de lunes a viernes de 09:00 a 14:00 hrs, y BancoEstado Express de lunes a viernes de 08:00 a 19:00 hrs y sábados de 09:00 a 14:00 hrs.',
+            'Las sucursales atienden de lunes a viernes de nueve a catorce horas, y Banco Estado Express hasta las diecinueve horas y sábados en la mañana.',
+            'none'
+          );
+        } else {
+          await appendAssistantMessage(
+            'Si necesitas hablar con un ejecutivo humano de BancoEstado, puedes llamar al 600 200 7000 (atención general) o al 800 80 20 20 (emergencias y bloqueos 24/7).',
+            'Si necesitas hablar con un ejecutivo humano, llama al 600 200 7000, o para emergencias y bloqueos al 800 80 20 20 las veinticuatro horas.',
+            'none'
+          );
+        }
+        return;
+      }
+
+      // 0l. Cancelación suave fuera de flujo
+      if (intent === 'cancel_all') {
+        appendUserMessage(raw);
+        setSelectedContact(null);
+        setAmount(null);
+        pendingBillToPayRef.current = null;
+        setPendingBillToPay(null);
+        await appendAssistantMessage(
+          '¡Perfecto! Detuvimos todo y no se descontó ningún peso. Cuando necesites algo más, aquí estoy para ayudarte.',
+          'Perfecto, detuvimos todo y no se descontó ningún peso. Aquí estoy cuando me necesites.',
+          'none'
+        );
+        return;
+      }
+
+      // 1a. Protocolo Escudo Anti-Estafa (premios falsos, WhatsApp/SMS sospechosos, cuento del tío, links)
+      if (intent === 'scam_alert') {
+        appendUserMessage(raw);
+        await appendAssistantMessage(
+          '⚠️ ¡Alto ahí! Mantén la calma, hiciste muy bien en consultarme.\n\nLos mensajes por WhatsApp o SMS con enlaces, premios falsos, encomiendas o llamadas pidiendo dinero urgente son estafas muy comunes.\n• NO abras enlaces ni entregues claves o códigos.\n• BancoEstado JAMÁS te pedirá claves ni te cobrará por retirar un premio.\n\nSi alcanzaste a compartir algún dato o notas algo raro, puedes bloquear tu Tarjeta CuentaRUT aquí mismo al instante:',
+          'Alto ahí, mantén la calma, hiciste muy bien en preguntarme. Los premios falsos, enlaces por WhatsApp o llamadas pidiendo dinero urgente son estafas muy comunes. Por favor no abras enlaces ni entregues tus claves. Si ya compartiste algún dato, puedes bloquear tu tarjeta aquí abajo al instante.',
+          'card_block'
+        );
+        return;
+      }
+
+      // 1b. Emergencias: pérdida, robo ("robando"), cobros desconocidos o bloqueo de tarjeta -> abre widget interactivo en el chat
       if (intent === 'emergency') {
         appendUserMessage(raw);
         await appendAssistantMessage(
@@ -1719,11 +2256,24 @@ export default function App() {
       }
 
       appendUserMessage(raw);
-      await appendAssistantMessage(
-        'Te escuché, cuéntame con confianza: ¿quieres hacer una transferencia o revisar tu saldo?',
-        'Te escuché, pero cuéntame con calma. ¿Quieres hacer una transferencia o revisar tu saldo?',
-        'none'
-      );
+      const fbIdx = fallbackCountRef.current % 3;
+      fallbackCountRef.current += 1;
+      const fallbackVariants = [
+        {
+          text: 'Te escuché con atención, pero no alcancé a entender esa indicación. Puedo ayudarte con:\n• Transferir dinero\n• Pagar cuentas (luz, agua, gas, celular)\n• Consultar tu saldo, pensión o movimientos\n• Bloquear tu tarjeta o ajustar la voz y letra\n\nTambién puedes tocar una opción rápida abajo:',
+          spoken: 'Te escuché, pero no alcancé a entender bien esa indicación. Puedo ayudarte a transferir, pagar cuentas, revisar tu saldo o bloquear tu tarjeta. También puedes tocar una de las opciones de abajo.',
+        },
+        {
+          text: 'Disculpa, no comprendí bien qué necesitas hacer. Cuéntame en tus palabras (por ejemplo: “pagar la luz”, “ver mis movimientos”, “cambiar voz” o “quiero transferir”) o toca un botón abajo:',
+          spoken: 'Disculpa, no comprendí bien. Dime por ejemplo pagar la luz, ver mis movimientos, cambiar voz o quiero transferir, o toca un botón abajo.',
+        },
+        {
+          text: 'Vamos con calma, no hay apuro. Toca uno de los botones rápidos de abajo para que empecemos paso a paso:',
+          spoken: 'Vamos con calma, no hay apuro. Toca uno de los botones rápidos de abajo para que empecemos juntos.',
+        },
+      ];
+      const chosenFb = fallbackVariants[fbIdx];
+      await appendAssistantMessage(chosenFb.text, chosenFb.spoken, 'none');
     },
     [
       cancelSpeech,
@@ -1799,7 +2349,7 @@ export default function App() {
       case 'receipt_card':
         return ['Compartir comprobante', '+ Otra transferencia', 'Volver al inicio'];
       default:
-        return ['Quiero transferir', '¿Cuál es mi saldo?'];
+        return ['Quiero transferir', 'Pagar servicios', '¿Cuál es mi saldo?', 'Ver movimientos'];
     }
   };
 
@@ -2241,6 +2791,7 @@ export default function App() {
               assistantVoice={assistantVoice}
               onConfirmContrast={async (enable) => {
                 markLatestWidgetCompleted();
+                lastChangeRef.current = { kind: 'contrast', prev: highContrast };
                 setHighContrast(enable);
                 showToast(enable ? 'Modo alto contraste activado' : 'Modo normal restaurado');
                 await appendAssistantMessage(
@@ -2262,6 +2813,7 @@ export default function App() {
                 );
               }}
               onSelectVoice={async (voice) => {
+                lastChangeRef.current = { kind: 'voice', prev: assistantVoiceRef.current };
                 assistantVoiceRef.current = voice;
                 setAssistantVoice(voice);
                 const label = voice === 'es-CL-LorenzoNeural' ? 'Lorenzo' : 'Catalina';
@@ -2313,8 +2865,8 @@ export default function App() {
         {/* Aureola BancoEstado */}
         <LoadingHalo isLoading={isLoadingHalo} />
 
-        {/* Toast flotante */}
-        {toastMessage && (
+        {/* Toast flotante (solo fuera del Copiloto para nunca tapar los controles de voz) */}
+        {toastMessage && !isCopilotOpen && (
           <div
             className="absolute left-4 right-4 bottom-24 z-50 bg-[#102048] text-white text-[14px] leading-snug font-bold px-4 py-3 rounded-xl shadow-xl border border-slate-600 animate-pop-in flex items-center justify-between"
             role="status"

@@ -211,7 +211,7 @@ export const DockedVoiceBar: React.FC<DockedVoiceBarProps> = ({
 
             {(status === 'listening' || status === 'speaking') && (
               <span
-                className={`absolute -inset-1 rounded-full border-2 ${
+                className={`pointer-events-none absolute -inset-1 rounded-full border-2 ${
                   status === 'listening' ? 'border-red-400' : 'border-[#2EC4A4]'
                 } animate-ping opacity-75`}
               />

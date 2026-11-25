@@ -144,7 +144,7 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
   // Subvista 1: Conoce tu App (igual a capturas de referencia)
   if (activeSubView === 'conoce-app') {
     return (
-      <div className="absolute inset-0 z-50 bg-white flex flex-col animate-msg-in">
+      <div className="absolute inset-0 z-50 bg-white flex flex-col">
         <div className="px-4 py-3.5 flex items-center bg-white border-b border-slate-100 shrink-0">
           <button
             onClick={() => {
@@ -258,7 +258,7 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
   // Subvista 2: Red de atención (Sucursales, CajaVecina, Cajeros, BancoEstado Express)
   if (activeSubView === 'red-atencion') {
     return (
-      <div className="absolute inset-0 z-50 bg-white flex flex-col animate-msg-in">
+      <div className="absolute inset-0 z-50 bg-white flex flex-col">
         {/* Cabecera estilo portal BancoEstado */}
         <div className="bg-gradient-to-r from-[#F77F00] to-[#FF9A3C] px-4 py-3 flex items-center justify-between shrink-0 shadow-xs">
           <div className="flex items-center gap-2">
@@ -368,7 +368,7 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
   // Subvista 3: Políticas de uso
   if (activeSubView === 'politicas') {
     return (
-      <div className="absolute inset-0 z-50 bg-white flex flex-col animate-msg-in">
+      <div className="absolute inset-0 z-50 bg-white flex flex-col">
         <div className="px-4 py-3.5 flex items-center gap-3 bg-white border-b border-slate-100 shrink-0">
           <button
             onClick={() => {
@@ -468,7 +468,7 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
 
       {/* Drawer lateral */}
       <aside
-        className="relative z-10 w-[86%] max-w-[340px] h-full bg-white shadow-2xl flex flex-col animate-msg-in"
+        className="relative z-10 w-[86%] max-w-[340px] h-full bg-white shadow-2xl flex flex-col"
         aria-label="Menú principal de BancoEstado"
       >
         {/* Cabecera del usuario */}

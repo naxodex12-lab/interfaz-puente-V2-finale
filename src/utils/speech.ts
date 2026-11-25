@@ -544,6 +544,7 @@ export type AssistantIntent =
   | 'movements'
   | 'pension'
   | 'savings'
+  | 'scam_alert'
   | 'emergency'
   | 'password_help'
   | 'pay_bills'
@@ -557,6 +558,26 @@ export type AssistantIntent =
   | 'slower_speech'
   | 'repeat_last'
   | 'font_size'
+  | 'undo_last'
+  | 'mute_speech'
+  | 'volume_help'
+  | 'bill_inquiry'
+  | 'card_details'
+  | 'transfer_faq'
+  | 'chile_tramites'
+  | 'who_are_you'
+  | 'wait_pause'
+  | 'cancel_all'
+  | 'total_wealth'
+  | 'simulate_transfer'
+  | 'last_movement_query'
+  | 'date_time'
+  | 'glossary_help'
+  | 'unblock_card'
+  | 'biometric_fallback'
+  | 'is_it_free'
+  | 'logout_fear'
+  | 'app_tutorial'
   | 'help'
   | 'exit';
 
@@ -564,30 +585,95 @@ export function detectIntent(raw: string): AssistantIntent | null {
   const t = norm(raw);
   if (!t) return null;
 
-  // 0a. Cambio de voz ("no me gusta tu voz", "cambia la voz", "voz masculina/femenina")
+  // 0. Memoria contextual: "no me gustó", "ponlo como antes", "déjalo como estaba", "deshacer", "volver atrás"
   if (
-    (/\b(voz|hablas|habla)\b/.test(t) &&
-      /\b(no me gusta|fea|molesta|cambiar|cambia|otra|masculin\w*|femenin\w*|hombre|mujer|varon|lorenzo|catalina)\b/.test(
+    hasAny(t, [
+      'como antes',
+      'como estaba',
+      'ponlo como antes',
+      'dejalo como estaba',
+      'dejarlo como estaba',
+      'no me gusto',
+      'no me gusta asi',
+      'mejor como antes',
+      'mejor el anterior',
+      'mejor la anterior',
+      'mejor la de antes',
+      'vuelve a la anterior',
+      'volver a la anterior',
+      'vuelve atras',
+      'volver atras',
+      'me arrepenti',
+      'saca eso',
+      'sacalo',
+      'quitalo',
+      'quitar eso',
+    ]) ||
+    /\b(deshacer|retrocede\w*|revertir)\b/.test(t)
+  ) {
+    return 'undo_last';
+  }
+
+  // 0-silencio: pedir que deje de hablar
+  if (
+    hasAny(t, ['callate', 'deja de hablar', 'para de hablar', 'no hables', 'pon silencio']) ||
+    /^(silencio|shh|shhh|basta)$/.test(t)
+  ) {
+    return 'mute_speech';
+  }
+
+  // 0-volumen: "no te escucho", "habla más fuerte"
+  if (
+    hasAny(t, [
+      'no te escucho',
+      'no escucho',
+      'habla mas fuerte',
+      'mas fuerte',
+      'sube el volumen',
+      'se escucha bajito',
+      'muy bajito',
+    ])
+  ) {
+    return 'volume_help';
+  }
+
+  // 0-pausa: "espérame", "un momento", "aguanta"
+  if (
+    hasAny(t, ['esperame', 'espera un poquito', 'espera un poco', 'un momento', 'dame un segundo', 'aguanta']) ||
+    /^(espera|esperate)$/.test(t)
+  ) {
+    return 'wait_pause';
+  }
+
+  // 0a. Cambio de voz (no exige decir la palabra "voz": basta "versión femenina", "masculina", "Catalina", "Lorenzo", etc.)
+  if (
+    /\b(femenin\w*|masculin\w*|catalina|lorenzo)\b/.test(t) ||
+    (/\b(voz|hablas|habla|version|asistente|tono)\b/.test(t) &&
+      /\b(no me gusta|fea|molesta|cambiar|cambia|otra|otro|hombre|mujer|varon|senora|senor|chica|chico)\b/.test(
         t
       )) ||
+    (/\b(prefiero|quiero|pon|pone|ponme|me gusta|cambia)\b/.test(t) &&
+      /\b(mujer|hombre|varon|senora|senor)\b/.test(t)) ||
     hasAny(t, ['no me gusta tu voz', 'cambia tu voz', 'cambiar de voz', 'voz de hombre', 'voz de mujer'])
   ) {
     return 'change_voice';
   }
 
-  // 0b. Modo oscuro / alto contraste ("activar modo oscuro", "modo noche", "alto contraste", "no veo bien")
+  // 0b. Modo oscuro / alto contraste (también entiende "ponlo oscuro/claro", "versión oscura", "me encandila")
   if (
-    /\b(alto contraste|contraste|modo oscuro|modo noche|tema oscuro|pantalla oscura|modo claro|modo normal)\b/.test(
+    /\b(alto contraste|contraste|modo oscuro|modo noche|tema oscuro|pantalla oscura|modo claro|modo normal|encandila)\b/.test(
       t
     ) ||
-    hasAny(t, ['no veo bien', 'letras oscuras', 'poner oscuro', 'activar oscuro', 'desactivar oscuro'])
+    (/\b(pon\w*|dej\w*|version|tema|pantalla|color|quiero|prefiero|activar|desactivar)\b/.test(t) &&
+      /\b(oscuro|oscura|negro|negra|claro|clara|blanco|blanca)\b/.test(t)) ||
+    hasAny(t, ['no veo bien', 'letras oscuras', 'muy brillante'])
   ) {
     return 'toggle_contrast';
   }
 
   // 0c. Hablar más lento / más despacio / velocidad normal
   if (
-    /\b(mas lento|mas despacio|muy rapido|vas rapido|habla lento|habla despacio|modo lento|velocidad normal|habla normal)\b/.test(
+    /\b(mas lento|mas despacio|despacito|muy rapido|vas rapido|habla lento|habla despacio|modo lento|velocidad normal|habla normal|mas rapido)\b/.test(
       t
     )
   ) {
@@ -596,29 +682,278 @@ export function detectIntent(raw: string): AssistantIntent | null {
 
   // 0d. Repetir última instrucción
   if (
-    /\b(repiteme|repite eso|puedes repetir|no te escuche|no escuche|que dijiste|otra vez por favor)\b/.test(t)
+    /\b(repiteme|repite eso|puedes repetir|que dijiste|otra vez por favor|no entendi lo que dijiste)\b/.test(t)
   ) {
     return 'repeat_last';
   }
 
-  // 0e. Agrandar o achicar la letra
+  // 0e. Agrandar o achicar la letra (también entiende "hazla más chica / más grande / agranda / achica")
   if (
-    (/\b(letra|letras|texto|textos|fuente)\b/.test(t) &&
-      /\b(grande|agranda\w*|aumenta\w*|sube|chica|pequena|achica\w*|normal)\b/.test(t)) ||
-    hasAny(t, ['no alcanzo a leer', 'no puedo leer', 'esta muy chico', 'muy chiquito'])
+    /\b(agranda\w*|achica\w*)\b/.test(t) ||
+    (/\b(letra|letras|texto|textos|fuente|taman\w*|hazla|hazlo|ponla|ponlo)\b/.test(t) &&
+      /\b(grande|aumenta\w*|sube|chica|chico|pequen\w*|normal)\b/.test(t)) ||
+    hasAny(t, ['no alcanzo a leer', 'no puedo leer', 'esta muy chico', 'muy chiquito', 'mas grande', 'mas chica'])
   ) {
     return 'font_size';
   }
 
-  // 1. Emergencias: pérdida, robo, bloqueo de tarjeta o sospecha de estafa (flexible para habla natural)
+  // 0f. Meta-preguntas de la junta / usuario ("¿quién eres?", "¿eres robot?", "¿guardas mis claves?", "¿qué puedes hacer?")
   if (
-    /\b(perdi\w*|robar\w*|robo\w*|bloque\w*|estaf\w*|clon\w*|fraud\w*|emergencia\w*|extravi\w*|sustraccion|hurt\w*)\b/.test(
+    hasAny(t, [
+      'quien eres',
+      'eres un robot',
+      'eres persona',
+      'eres humano',
+      'inteligencia artificial',
+      'guardas mis claves',
+      'guardas mi clave',
+      'esto es seguro',
+      'es seguro esto',
+      'que puedes hacer',
+      'que sabes hacer',
+      'como funcionas',
+    ])
+  ) {
+    return 'who_are_you';
+  }
+
+  // 0g. Consultas inteligentes sobre boletas ("¿cuánto debo de luz?", "¿ya pagué la luz?", "¿cuál vence primero?", "¿me alcanza para todas?")
+  if (
+    (/\b(cuanto debo|cuanto sale|cuanto cuesta|me alcanza|pendiente\w*|venc\w*|ya pague|esta pagada|todas las cuentas|numero de cliente)\b/.test(
+      t
+    ) &&
+      /\b(luz|agua|gas|celular|telefono|cuenta\w*|boleta\w*|servicio\w*|enel|andinas|entel|metrogas|todas|primero)\b/.test(
+        t
+      )) ||
+    hasAny(t, [
+      'que cuentas tengo',
+      'cuentas pendientes',
+      'boletas pendientes',
+      'cuanto debo en cuentas',
+      'cual vence primero',
+      'cual cuenta vence',
+      'pagar todas las cuentas',
+      'donde veo el numero de cliente',
+      'donde esta el numero de cliente',
+    ])
+  ) {
+    return 'bill_inquiry';
+  }
+
+  // 0g2. Patrimonio total ("¿sumando todo cuánta plata tengo?", "CuentaRUT y ahorro")
+  if (
+    hasAny(t, [
+      'sumando todo',
+      'en total cuanto tengo',
+      'cuanto tengo en total',
+      'cuanta plata tengo en total',
+      'toda mi plata',
+      'cuentarut y ahorro',
+      'cuenta rut y ahorro',
+      'juntando las dos cuentas',
+    ])
+  ) {
+    return 'total_wealth';
+  }
+
+  // 0g3. Simulación de transferencia sin ejecutar ("¿cuánto me quedaría si transfiero 30 lucas?")
+  if (
+    (/\b(cuanto me queda\w*|me quedaria\w*|si transfiero|si envio|si mando|si pago)\b/.test(t) &&
+      /\b(si transfiero|si envio|si mando|si paso|si pago|quedaria)\b/.test(t))
+  ) {
+    return 'simulate_transfer';
+  }
+
+  // 0g4. Último movimiento específico ("¿qué fue lo último que pagué?", "¿cuál fue mi último depósito?")
+  if (
+    hasAny(t, [
+      'ultimo que pague',
+      'ultima compra',
+      'ultimo gasto',
+      'ultimo pago',
+      'ultimo deposito',
+      'ultimo abono',
+      'que hice recien',
+      'que pague recien',
+      'que me depositaron ultimo',
+    ])
+  ) {
+    return 'last_movement_query';
+  }
+
+  // 0g5. Fecha y hora actual ("¿qué día es hoy?", "¿qué hora es?")
+  if (hasAny(t, ['que dia es hoy', 'que fecha es', 'que hora es', 'dime la hora', 'dime la fecha'])) {
+    return 'date_time';
+  }
+
+  // 0g6. Traductor de jerga bancaria y dudas frecuentes
+  if (
+    hasAny(t, [
+      'digito verificador',
+      'que es el alias',
+      'que es alias',
+      'que pongo en el mensaje',
+      'que escribo en el mensaje',
+      'bloqueo temporal y permanente',
+      'diferencia entre bloqueo',
+      'anular una transferencia',
+      'devolver una transferencia',
+      'cancelar una transferencia que ya hice',
+      'se demora en llegar',
+      'cuanto demora en llegar',
+      'llega al tiro',
+      'llega altiro',
+    ])
+  ) {
+    return 'glossary_help';
+  }
+
+  // 0g7. Desbloquear tarjeta ("ya encontré mi tarjeta, desbloquéala")
+  if (
+    /\b(desbloque\w*|reactiva\w*)\b/.test(t) ||
+    hasAny(t, ['ya encontre mi tarjeta', 'aparecio mi tarjeta', 'activar mi tarjeta de nuevo'])
+  ) {
+    return 'unblock_card';
+  }
+
+  // 0g8. Problemas con cámara o huella
+  if (
+    hasAny(t, [
+      'no funciona mi camara',
+      'no me funciona la camara',
+      'no quiero mostrar mi cara',
+      'no me toma la huella',
+      'no funciona la huella',
+      'no tengo camara',
+      'me cuesta la huella',
+    ])
+  ) {
+    return 'biometric_fallback';
+  }
+
+  // 0g9. ¿Esto cuesta plata / es gratis?
+  if (
+    hasAny(t, [
+      'me cobran por usar',
+      'cuesta plata',
+      'es gratis',
+      'tiene costo',
+      'cobran por este asistente',
+      'cuanto cuesta usar esto',
+    ])
+  ) {
+    return 'is_it_free';
+  }
+
+  // 0g10. Miedo a cerrar sesión o perder el dinero
+  if (
+    hasAny(t, [
+      'como cierro sesion',
+      'cerrar sesion',
+      'se pierde mi plata',
+      'se borra mi plata',
+      'si cierro la app',
+      'si salgo se pierde',
+    ])
+  ) {
+    return 'logout_fear';
+  }
+
+  // 0g11. Cómo usar la app / notificaciones
+  if (
+    hasAny(t, [
+      'como se usa esta aplicacion',
+      'como se usa la app',
+      'ensename los botones',
+      'no me llegan notificaciones',
+      'no llegan avisos',
+      'sincronizar notificaciones',
+      'conoce tu app',
+      'no se mucho de tecnologia',
+    ])
+  ) {
+    return 'app_tutorial';
+  }
+
+  // 0h. Gestión de Tarjeta CuentaRUT (ver datos/CVV, suscripciones, internacional, reposición, compras online)
+  if (
+    /\b(cvv|suscripcion\w*|netflix|spotify|aliexpress|amazon|shein|temu|mercadolibre|internacional|reposicion|chip|trizo)\b/.test(
       t
     ) ||
+    hasAny(t, ['comprar por internet', 'compras por internet', 'comprar online']) ||
+    (/\b(tarjeta)\b/.test(t) &&
+      /\b(datos|numero|mostrar|ver|rompio|quebro|dano|nueva|activar|vencimiento|valida|vencio)\b/.test(t))
+  ) {
+    return 'card_details';
+  }
+
+  // 0i. Dudas frecuentes sobre transferencias (comisiones, topes, entre mis cuentas)
+  if (
+    /\b(comision\w*|cobran por transferir|cuanto cobran|limite|tope|maximo)\b/.test(t) ||
+    hasAny(t, ['entre mis cuentas', 'a mi otra cuenta', 'a mi ahorro'])
+  ) {
+    return 'transfer_faq';
+  }
+
+  // 0j. Trámites chilenos (FONASA, bip!, horario del banco, ejecutivo humano)
+  if (
+    /\b(fonasa|bip|ejecutivo\w*|humano|call center|horario\w*)\b/.test(t) ||
+    hasAny(t, [
+      'a que hora cierra',
+      'a que hora abre',
+      'telefono del banco',
+      'numero del banco',
+      'hablar con alguien',
+      'hablar con una persona',
+    ])
+  ) {
+    return 'chile_tramites';
+  }
+
+  // 0k. Cancelación suave / negación suelta fuera de flujo
+  if (hasAny(t, ['cancelar todo', 'ya no quiero', 'mejor no', 'olvidalo', 'no nada', 'dejalo asi'])) {
+    return 'cancel_all';
+  }
+
+  // 1a. Protocolo Anti-Estafa dedicado (premios falsos, WhatsApp/SMS sospechoso, cuento del tío, SII/AFP/AnyDesk, links, encomiendas)
+  if (
+    /\b(premio\w*|sorteo\w*|concurso\w*|loteria|regalo\w*|whatsapp|wasap|wsp|sms|link|enlace|phishing|cuento del tio|encomienda|aduana|correos de chile|carabineros|pdi|policia|detuvieron|detenido|accidente|sii|tesoreria|registro civil|afp|isapre|anydesk|teamviewer)\b/.test(
+      t
+    ) ||
+    hasAny(t, ['instalar una app', 'compartir pantalla', 'control remoto']) ||
+    (/\b(llamaron|llamo|escribieron|mandaron|dijeron|llego un mensaje|mensaje)\b/.test(t) &&
+      /\b(banco|clave|codigo|sospechoso|raro|link|enlace|ganado|gane|plata|transferir|desconocido|extranjero|premio)\b/.test(
+        t
+      ))
+  ) {
+    return 'scam_alert';
+  }
+
+  // 1b. Emergencias: robo ("robando/robaron"), pérdida, cobros desconocidos, hackeo o bloqueo de tarjeta
+  if (
+    /\b(perdi\w*|rob\w*|bloque\w*|estaf\w*|enga[nñ]\w*|clon\w*|fraud\w*|hack\w*|asalt\w*|emergencia\w*|extravi\w*|sustraccion|hurt\w*)\b/.test(
+      t
+    ) ||
+    hasAny(t, [
+      'me falta plata',
+      'me sacaron plata',
+      'me descontaron',
+      'no reconozco',
+      'cobro raro',
+      'movimiento raro',
+      'haciendo algo en la tarjeta',
+      'algo en la tarjeta',
+      'algo raro en mi cuenta',
+      'se metieron a mi cuenta',
+      'no la encuentro',
+      'no encuentro mi tarjeta',
+      'se me quedo la tarjeta',
+      'se me cayo la tarjeta',
+    ]) ||
     (/\b(tarjeta|cuentarut|cuenta rut|debito)\b/.test(t) &&
-      /\b(no encuentro|se me quedo|se quedo|quitaron|desaparecio|desactivar|apagar|cancelar|seguridad)\b/.test(t)) ||
-    (/\b(llamaron|llamo|mensaje|whatsapp|correo)\b/.test(t) &&
-      /\b(banco|clave|codigo|sospechoso|raro|link|enlace)\b/.test(t)) ||
+      /\b(no encuentro|se me quedo|se quedo|quitaron|desaparecio|desactivar|apagar|cancelar|seguridad|raro|haciendo)\b/.test(
+        t
+      )) ||
     /\b(seguridad|abrir seguridad|ir a seguridad)\b/.test(t)
   ) {
     return 'emergency';
