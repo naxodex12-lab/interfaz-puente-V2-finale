@@ -1,0 +1,511 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-brand: 'Nunito', 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+:root {
+  --navy: #0D1B3E;
+  --navy-sheet: #102048;
+  --fab: #16244C;
+  --teal: #2EC4A4;
+  --orange: #F77F00;
+  --orange-2: #FF9A3C;
+  --indigo: #29398E;
+  --indigo-soft: #E8ECFB;
+  --ink: #161C2D;
+  --muted: #475569;
+  --line: #CBD5E1;
+  --bg: #F4F6FA;
+  --red: #B91C1C;
+  --red-soft: #FEECEE;
+  --green: #047857;
+  --mint: #E3F7F0;
+  --blue-pale: #E3EEFC;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --font-main: 'Nunito Sans', system-ui, -apple-system, sans-serif;
+  --font-brand: 'Nunito', system-ui, sans-serif;
+}
+
+/* Accesibilidad WCAG AA/AAA: foco visible claro para navegación por teclado y lectores de pantalla */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid #1B2A73;
+  outline-offset: 2px;
+}
+
+body {
+  font-family: var(--font-main);
+  background-color: #dbe0ea;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+/* Animations */
+@keyframes be-ring-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes eq {
+  0%, 100% { height: 3px; }
+  50% { height: 14px; }
+}
+
+@keyframes ring {
+  0% { opacity: 0.8; transform: scale(0.85); }
+  80%, 100% { opacity: 0; transform: scale(1.6); }
+}
+
+@keyframes fab-pulse {
+  0% { box-shadow: 0 8px 22px rgba(13, 27, 62, 0.35), 0 0 0 0 rgba(46, 196, 164, 0.55); }
+  70%, 100% { box-shadow: 0 8px 22px rgba(13, 27, 62, 0.35), 0 0 0 16px rgba(46, 196, 164, 0); }
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.5); opacity: 0; }
+  80% { transform: scale(1.1); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes msg-in {
+  from { opacity: 0.2; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes receipt-enter {
+  0% { opacity: 0; transform: translateY(12px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes seal-ring {
+  0% { opacity: 0.55; transform: scale(0.85); }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+
+@keyframes seal-badge {
+  0% { opacity: 0; transform: scale(0.72); }
+  70% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes check-draw {
+  0% { stroke-dashoffset: 30; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes receipt-fade-up {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.animate-be-spin {
+  animation: be-ring-spin 0.75s linear infinite;
+}
+
+.animate-fab-pulse {
+  animation: fab-pulse 2.8s ease-out infinite;
+}
+
+.animate-msg-in {
+  animation: msg-in 0.35s var(--ease) forwards;
+}
+
+.animate-pop-in {
+  animation: pop-in 0.35s var(--ease) forwards;
+}
+
+.animate-receipt-enter {
+  animation: receipt-enter 0.48s var(--ease) forwards;
+}
+
+.animate-seal-ring {
+  animation: seal-ring 0.95s var(--ease) 0.15s forwards;
+}
+
+.animate-seal-badge {
+  animation: seal-badge 0.45s var(--ease) 0.08s both;
+}
+
+.animate-check-draw {
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  animation: check-draw 0.45s var(--ease) 0.22s forwards;
+}
+
+.animate-receipt-fade-up {
+  animation: receipt-fade-up 0.42s var(--ease) 0.18s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-receipt-enter,
+  .animate-seal-ring,
+  .animate-seal-badge,
+  .animate-check-draw,
+  .animate-receipt-fade-up {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+/* Equalizer Bars */
+.eq-bar-1 { animation: eq 0.9s ease-in-out infinite; }
+.eq-bar-2 { animation: eq 0.9s ease-in-out 0.15s infinite; }
+.eq-bar-3 { animation: eq 0.9s ease-in-out 0.3s infinite; }
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #c3cad8;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a0abbd;
+}
+
+/* ==========================================================================
+   MODO CONTRASTE ALTO (ACCESIBILIDAD PARA VISIÓN REDUCIDA — WCAG AAA)
+   Activado desde Seguridad > Contraste Alto (persiste en toda la app)
+   ========================================================================== */
+
+html.high-contrast,
+html.high-contrast body {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html.high-contrast main {
+  background-color: #070b14 !important;
+  color: #ffffff !important;
+  border-color: #94a3b8 !important;
+}
+
+/* 1. Lienzos principales y fondos neutros */
+html.high-contrast [class*="bg-[#F4F6FA]"],
+html.high-contrast [class*="bg-[#F4F5F8]"],
+html.high-contrast [class*="bg-[#EEF2F8]"],
+html.high-contrast .bg-slate-900 {
+  background-color: #070b14 !important;
+}
+
+/* 2. Tarjetas, modales, cabeceras blancas y superficies primarias */
+html.high-contrast .bg-white,
+html.high-contrast [class*="bg-[#FAFBFD]"],
+html.high-contrast [class*="bg-[#FFFDF9]"],
+html.high-contrast [class*="bg-[#F2FBF8]"],
+html.high-contrast [class*="bg-[#F4F9F7]"],
+html.high-contrast [class*="from-[#E8ECFB]"],
+html.high-contrast [class*="from-[#F2FBF8]"],
+html.high-contrast [class*="to-[#F4F9F7]"],
+html.high-contrast [class*="from-white"] {
+  background-color: #111827 !important;
+  background-image: none !important;
+}
+
+/* 3. Superficies secundarias / acentuadas en modo oscuro de alto contraste */
+html.high-contrast .bg-slate-50,
+html.high-contrast .bg-slate-100,
+html.high-contrast [class*="bg-[#E8ECFB]"],
+html.high-contrast [class*="bg-[#EEF2FF]"],
+html.high-contrast [class*="bg-indigo-50"],
+html.high-contrast [class*="bg-blue-50"] {
+  background-color: #192338 !important;
+}
+
+html.high-contrast [class*="bg-emerald-50"],
+html.high-contrast [class*="bg-emerald-100"],
+html.high-contrast [class*="bg-[#E3F7F0]"] {
+  background-color: #0d2b22 !important;
+}
+
+html.high-contrast [class*="bg-[#FFF1E2]"],
+html.high-contrast [class*="bg-[#FFEDD5]"],
+html.high-contrast [class*="bg-[#FFF9F2]"],
+html.high-contrast [class*="bg-orange-100"],
+html.high-contrast [class*="bg-amber-50"],
+html.high-contrast [class*="bg-amber-100"] {
+  background-color: #2b1d0b !important;
+}
+
+html.high-contrast [class*="bg-red-50"],
+html.high-contrast [class*="bg-[#FEECEE]"] {
+  background-color: #2e1117 !important;
+}
+
+/* 4. Bordes y divisores nítidos para delimitar tarjetas y áreas táctiles */
+html.high-contrast .border-slate-100,
+html.high-contrast .border-slate-200,
+html.high-contrast [class*="border-slate-200/"],
+html.high-contrast .border-slate-300,
+html.high-contrast .border-indigo-100,
+html.high-contrast .border-indigo-200,
+html.high-contrast .border-emerald-100,
+html.high-contrast .border-emerald-200,
+html.high-contrast [class*="border-emerald-200/"] {
+  border-color: #64748b !important;
+}
+
+html.high-contrast .divide-slate-100 > :not(:last-child),
+html.high-contrast [class*="divide-slate-200"] > :not(:last-child) {
+  border-color: #475569 !important;
+}
+
+html.high-contrast article,
+html.high-contrast [role="dialog"] > div {
+  border-color: #94a3b8 !important;
+}
+
+/* 5. Jerarquía tipográfica de máxima legibilidad (AAA > 10:1) */
+html.high-contrast [class*="text-[#1E2538]"],
+html.high-contrast [class*="text-[#0F172A]"],
+html.high-contrast [class*="text-[#102048]"],
+html.high-contrast .text-slate-900,
+html.high-contrast .text-slate-800 {
+  color: #ffffff !important;
+}
+
+html.high-contrast [class*="text-[#535F7A]"],
+html.high-contrast .text-slate-700,
+html.high-contrast .text-slate-600,
+html.high-contrast .text-slate-500,
+html.high-contrast .text-slate-400 {
+  color: #e2e8f0 !important;
+}
+
+html.high-contrast [class*="text-[#29398E]"],
+html.high-contrast [class*="text-[#1B2A73]"] {
+  color: #ffd166 !important;
+}
+
+html.high-contrast [class*="text-[#0D8F72]"],
+html.high-contrast [class*="text-[#065F46]"],
+html.high-contrast .text-emerald-800,
+html.high-contrast .text-emerald-700,
+html.high-contrast .text-emerald-600 {
+  color: #6ee7b7 !important;
+}
+
+html.high-contrast [class*="text-[#D9383A]"],
+html.high-contrast .text-red-800,
+html.high-contrast .text-red-700,
+html.high-contrast .text-red-600 {
+  color: #fca5a5 !important;
+}
+
+html.high-contrast [class*="text-[#F77F00]"],
+html.high-contrast [class*="text-[#9A3412]"],
+html.high-contrast .text-amber-700 {
+  color: #ffd166 !important;
+}
+
+/* 6. Cabeceras de marca BancoEstado (oscuro profundo + borde dorado sin encandilar) */
+html.high-contrast .hc-brand-header,
+html.high-contrast [class*="from-[#F77F00]"] {
+  background: linear-gradient(135deg, #0b1224 0%, #16223a 100%) !important;
+  border-bottom: 3px solid #ffd166 !important;
+}
+
+html.high-contrast .hc-header-action {
+  background-color: #16223a !important;
+  color: #ffd166 !important;
+  border: 2px solid #ffd166 !important;
+}
+
+html.high-contrast .hc-copilot-header-back {
+  background-color: #ffd166 !important;
+  color: #070b14 !important;
+  border: 2px solid #fff3b0 !important;
+}
+
+/* 7. Botones de acción principales (Dorado brillante #FFD166 sobre tinta negra #070B14 = 14.2:1) */
+html.high-contrast button[class*="bg-[#29398E]"],
+html.high-contrast button[class*="bg-[#1B2A73]"] {
+  background-color: #ffd166 !important;
+  color: #070b14 !important;
+  border: 2px solid #fff3b0 !important;
+}
+
+html.high-contrast button[class*="bg-[#29398E]"] *,
+html.high-contrast button[class*="bg-[#1B2A73]"] * {
+  color: #070b14 !important;
+}
+
+html.high-contrast button[class*="bg-[#29398E]"]:hover:not(:disabled),
+html.high-contrast button[class*="bg-[#1B2A73]"]:hover:not(:disabled) {
+  background-color: #ffe08a !important;
+}
+
+html.high-contrast button[class*="bg-[#29398E]"]:disabled,
+html.high-contrast button[class*="bg-[#1B2A73]"]:disabled {
+  background-color: #334155 !important;
+  color: #e2e8f0 !important;
+  border-color: #64748b !important;
+  opacity: 1 !important;
+}
+
+html.high-contrast button[class*="bg-[#29398E]"]:disabled *,
+html.high-contrast button[class*="bg-[#1B2A73]"]:disabled * {
+  color: #e2e8f0 !important;
+}
+
+/* 8. Botones secundarios, contorneados y biométricos */
+html.high-contrast button[class*="border-[#29398E]"],
+html.high-contrast button[class*="bg-[#EEF2FF]"],
+html.high-contrast button[class*="bg-[#E8ECFB]"] {
+  background-color: #16223a !important;
+  color: #ffd166 !important;
+  border: 2px solid #ffd166 !important;
+}
+
+html.high-contrast button[class*="border-[#29398E]"] *,
+html.high-contrast button[class*="bg-[#EEF2FF]"] *,
+html.high-contrast button[class*="bg-[#E8ECFB]"] * {
+  color: #ffd166 !important;
+}
+
+html.high-contrast button.bg-slate-100,
+html.high-contrast button.bg-slate-50 {
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+  border: 2px solid #94a3b8 !important;
+}
+
+html.high-contrast button.bg-slate-100 *,
+html.high-contrast button.bg-slate-50 * {
+  color: #ffffff !important;
+}
+
+html.high-contrast button.bg-emerald-50 {
+  background-color: #0d2b22 !important;
+  color: #6ee7b7 !important;
+  border: 2px solid #6ee7b7 !important;
+}
+
+html.high-contrast button.bg-emerald-50 * {
+  color: #6ee7b7 !important;
+}
+
+html.high-contrast button[class*="bg-[#DCE2F7]"] {
+  background-color: #ffd166 !important;
+  color: #070b14 !important;
+  border: 2px solid #070b14 !important;
+}
+
+/* 9. Burbujas del Copiloto y barra de voz */
+html.high-contrast .hc-assistant-bubble {
+  background-color: #0d162b !important;
+  color: #ffffff !important;
+  border: 2px solid #93c5fd !important;
+}
+
+html.high-contrast .hc-user-bubble {
+  background-color: #1e3a8a !important;
+  color: #ffffff !important;
+  border: 2px solid #ffd166 !important;
+}
+
+html.high-contrast [class*="bg-[#102048]"] {
+  background-color: #050912 !important;
+  border-color: #ffd166 !important;
+}
+
+/* 10. Navegación inferior y burbuja flotante de ayuda */
+html.high-contrast nav {
+  background-color: #0b1224 !important;
+  border-top: 2px solid #94a3b8 !important;
+}
+
+html.high-contrast nav button {
+  color: #ffffff !important;
+}
+
+html.high-contrast nav button[class*="text-[#F77F00]"],
+html.high-contrast nav button[class*="text-[#F77F00]"] span {
+  color: #ffd166 !important;
+}
+
+html.high-contrast nav button span[class*="bg-[#F77F00]"] {
+  background-color: #ffd166 !important;
+}
+
+html.high-contrast .hc-fab-btn {
+  background-color: #0b1224 !important;
+  border-color: #ffd166 !important;
+  color: #ffd166 !important;
+  box-shadow: 0 0 0 3px rgba(7, 11, 20, 0.9), 0 10px 26px rgba(0, 0, 0, 0.7) !important;
+}
+
+/* 11. Interruptor de Contraste Alto en Seguridad (colores explícitos de estado) */
+html.high-contrast .hc-switch-icon {
+  background-color: #ffd166 !important;
+  color: #070b14 !important;
+}
+
+html.high-contrast .hc-status-pill {
+  background-color: #ffd166 !important;
+  color: #070b14 !important;
+}
+
+html.high-contrast .hc-toggle-track {
+  background-color: #ffd166 !important;
+  border-color: #fff3b0 !important;
+}
+
+html.high-contrast .hc-toggle-thumb {
+  background-color: #070b14 !important;
+}
+
+/* 12. Entradas de texto, selects, íconos y foco visible */
+html.high-contrast input,
+html.high-contrast select {
+  color: #ffffff !important;
+  border-color: #94a3b8 !important;
+}
+
+html.high-contrast select option {
+  background-color: #111827;
+  color: #ffffff;
+}
+
+html.high-contrast input::placeholder {
+  color: #cbd5e1 !important;
+}
+
+html.high-contrast .hc-visa-logo path {
+  fill: #ffffff !important;
+}
+
+html.high-contrast .hc-action-icon {
+  background-color: #ffffff !important;
+  border-radius: 12px;
+  padding: 3px;
+}
+
+html.high-contrast [role="status"] {
+  background-color: #ffd166 !important;
+  color: #070b14 !important;
+  border: 2px solid #fff3b0 !important;
+}
+
+html.high-contrast [role="status"] * {
+  color: #070b14 !important;
+}
+
+html.high-contrast *:focus-visible {
+  outline: 3px solid #ffd166 !important;
+  outline-offset: 2px !important;
+}
+
