@@ -645,26 +645,26 @@ export function detectIntent(raw: string): AssistantIntent | null {
     return 'wait_pause';
   }
 
-  // 0a. Cambio de voz (no exige decir la palabra "voz": basta "versión femenina", "masculina", "Catalina", "Lorenzo", etc.)
+  // 0a. Cambio de voz (usa raíces cambi\w*, habl\w* para cubrir cambie, cambies, cambiar, cambia, etc.)
   if (
     /\b(femenin\w*|masculin\w*|catalina|lorenzo)\b/.test(t) ||
-    (/\b(voz|hablas|habla|version|asistente|tono)\b/.test(t) &&
-      /\b(no me gusta|fea|molesta|cambiar|cambia|otra|otro|hombre|mujer|varon|senora|senor|chica|chico)\b/.test(
+    (/\b(voz|habl\w*|version|asistente|tono)\b/.test(t) &&
+      /\b(no me gusta|fea|molesta|cambi\w*|otra|otro|hombre|mujer|varon|senora|senor|chica|chico)\b/.test(
         t
       )) ||
-    (/\b(prefiero|quiero|pon|pone|ponme|me gusta|cambia)\b/.test(t) &&
+    (/\b(prefier\w*|quier\w*|pon\w*|me gusta|cambi\w*|necesit\w*)\b/.test(t) &&
       /\b(mujer|hombre|varon|senora|senor)\b/.test(t)) ||
     hasAny(t, ['no me gusta tu voz', 'cambia tu voz', 'cambiar de voz', 'voz de hombre', 'voz de mujer'])
   ) {
     return 'change_voice';
   }
 
-  // 0b. Modo oscuro / alto contraste (también entiende "ponlo oscuro/claro", "versión oscura", "me encandila")
+  // 0b. Modo oscuro / alto contraste (cubre active, actives, desactive, cambie, ponga, etc.)
   if (
     /\b(alto contraste|contraste|modo oscuro|modo noche|tema oscuro|pantalla oscura|modo claro|modo normal|encandila)\b/.test(
       t
     ) ||
-    (/\b(pon\w*|dej\w*|version|tema|pantalla|color|quiero|prefiero|activar|desactivar)\b/.test(t) &&
+    (/\b(pon\w*|dej\w*|version|tema|pantalla|color|quier\w*|prefier\w*|activ\w*|desactiv\w*|cambi\w*)\b/.test(t) &&
       /\b(oscuro|oscura|negro|negra|claro|clara|blanco|blanca)\b/.test(t)) ||
     hasAny(t, ['no veo bien', 'letras oscuras', 'muy brillante'])
   ) {
@@ -673,7 +673,7 @@ export function detectIntent(raw: string): AssistantIntent | null {
 
   // 0c. Hablar más lento / más despacio / velocidad normal
   if (
-    /\b(mas lento|mas despacio|despacito|muy rapido|vas rapido|habla lento|habla despacio|modo lento|velocidad normal|habla normal|mas rapido)\b/.test(
+    /\b(mas lento|mas despacio|despacito|muy rapido|vas rapido|habl\w* lento|habl\w* despacio|modo lento|velocidad normal|habl\w* normal|mas rapido)\b/.test(
       t
     )
   ) {
@@ -682,7 +682,7 @@ export function detectIntent(raw: string): AssistantIntent | null {
 
   // 0d. Repetir última instrucción
   if (
-    /\b(repiteme|repite eso|puedes repetir|que dijiste|otra vez por favor|no entendi lo que dijiste)\b/.test(t)
+    /\b(repit\w*|repet\w*|que dijiste|otra vez por favor|no entendi lo que dijiste)\b/.test(t)
   ) {
     return 'repeat_last';
   }
