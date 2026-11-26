@@ -101,10 +101,9 @@ export default function App() {
   }, [slowSpeech]);
 
   useEffect(() => {
-    const scale = fontSizeMode === 'xlarge' ? '116%' : fontSizeMode === 'large' ? '108%' : '100%';
-    document.documentElement.style.fontSize = scale;
+    document.documentElement.setAttribute('data-font-size', fontSizeMode);
     return () => {
-      document.documentElement.style.fontSize = '100%';
+      document.documentElement.removeAttribute('data-font-size');
     };
   }, [fontSizeMode]);
 
@@ -1492,28 +1491,45 @@ export default function App() {
         return;
       }
 
-      // 0f. Agrandar o achicar la letra
+      // 0f. Agrandar, achicar gradualmente (A++ -> A+ -> A) o volver al tamaño original
       if (intent === 'font_size') {
         appendUserMessage(raw);
         const prevSize = fontSizeMode;
-        const wantsSmaller = /\b(chica|pequena|achica\w*|normal)\b/.test(t);
-        const nextMode: 'normal' | 'large' | 'xlarge' = wantsSmaller
-          ? 'normal'
-          : fontSizeMode === 'normal'
-          ? 'large'
-          : 'xlarge';
+        const wantsOriginal =
+          hasAny(t, ['como al principio', 'vuelva como al principio', 'volver como al principio', 'texto original', 'tamano original', 'letra original']) ||
+          /\b(normal|original|principio)\b/.test(t);
+        const wantsMax =
+          hasAny(t, ['aun mas grande', 'todavia mas grande', 'mucho mas grande', 'al maximo']) ||
+          /\b(maximo|enorme|gigante)\b/.test(t);
+        const wantsSmaller = /\b(chica|chico|pequen\w*|achica\w*|baja\w*|menos)\b/.test(t);
+
+        let nextMode: 'normal' | 'large' | 'xlarge';
+        if (wantsOriginal) {
+          nextMode = 'normal';
+        } else if (wantsMax) {
+          nextMode = 'xlarge';
+        } else if (wantsSmaller) {
+          nextMode = fontSizeMode === 'xlarge' ? 'large' : 'normal';
+        } else {
+          nextMode = fontSizeMode === 'normal' ? 'large' : 'xlarge';
+        }
+
         lastChangeRef.current = { kind: 'font_size', prev: prevSize };
         setFontSizeMode(nextMode);
         const label =
           nextMode === 'xlarge'
-            ? 'extra grande'
+            ? 'extra grande (A++)'
             : nextMode === 'large'
-            ? 'grande'
-            : 'normal';
+            ? 'grande (A+)'
+            : 'original (A)';
         showToast(`Tamaño de letra: ${label}`);
         await appendAssistantMessage(
-          `¡Listo! Cambié el tamaño de la letra a ${label} para que puedas leer mucho más cómodo(a).`,
-          `Listo, cambié el tamaño de la letra a ${label} para que puedas leer mucho más cómodo.`,
+          nextMode === 'normal'
+            ? '¡Listo! Volví la letra al tamaño original (A). ¿En qué seguimos?'
+            : `¡Listo! Cambié el tamaño de la letra a ${label} para que puedas leer mucho más cómodo(a).`,
+          nextMode === 'normal'
+            ? 'Listo, volví la letra al tamaño original. ¿En qué seguimos?'
+            : `Listo, cambié el tamaño de la letra a ${nextMode === 'xlarge' ? 'extra grande' : 'grande'} para que puedas leer mucho más cómodo.`,
           'none'
         );
         return;

@@ -659,13 +659,15 @@ export function detectIntent(raw: string): AssistantIntent | null {
     return 'change_voice';
   }
 
-  // 0b. Modo oscuro / alto contraste (cubre active, actives, desactive, cambie, ponga, etc.)
+  // 0b. Modo oscuro / alto contraste (cubre "oscurito", "oscuro", "quiero que esté oscuro/oscurito", "me encandila")
   if (
-    /\b(alto contraste|contraste|modo oscuro|modo noche|tema oscuro|pantalla oscura|modo claro|modo normal|encandila)\b/.test(
+    /\b(alto contraste|contraste|modo oscuro|modo noche|tema oscuro|pantalla oscura|modo claro|modo normal|encandila|oscurit\w*)\b/.test(
       t
     ) ||
-    (/\b(pon\w*|dej\w*|version|tema|pantalla|color|quier\w*|prefier\w*|activ\w*|desactiv\w*|cambi\w*)\b/.test(t) &&
-      /\b(oscuro|oscura|negro|negra|claro|clara|blanco|blanca)\b/.test(t)) ||
+    (/\b(pon\w*|dej\w*|version|tema|pantalla|color|quier\w*|prefier\w*|activ\w*|desactiv\w*|cambi\w*|este|esta|sea)\b/.test(
+      t
+    ) &&
+      /\b(oscuro|oscura|oscurit\w*|negro|negra|claro|clara|blanco|blanca)\b/.test(t)) ||
     hasAny(t, ['no veo bien', 'letras oscuras', 'muy brillante'])
   ) {
     return 'toggle_contrast';
@@ -687,12 +689,29 @@ export function detectIntent(raw: string): AssistantIntent | null {
     return 'repeat_last';
   }
 
-  // 0e. Agrandar o achicar la letra (también entiende "hazla más chica / más grande / agranda / achica")
+  // 0e. Agrandar, achicar o restaurar la letra al principio ("aún más grande", "hazla más chica", "como al principio")
   if (
     /\b(agranda\w*|achica\w*)\b/.test(t) ||
-    (/\b(letra|letras|texto|textos|fuente|taman\w*|hazla|hazlo|ponla|ponlo)\b/.test(t) &&
-      /\b(grande|aumenta\w*|sube|chica|chico|pequen\w*|normal)\b/.test(t)) ||
-    hasAny(t, ['no alcanzo a leer', 'no puedo leer', 'esta muy chico', 'muy chiquito', 'mas grande', 'mas chica'])
+    hasAny(t, [
+      'no alcanzo a leer',
+      'no puedo leer',
+      'esta muy chico',
+      'muy chiquito',
+      'aun mas grande',
+      'todavia mas grande',
+      'mucho mas grande',
+      'mas grande',
+      'mas chica',
+      'mas pequena',
+      'vuelva como al principio',
+      'volver como al principio',
+      'como al principio',
+      'texto original',
+      'tamano original',
+      'letra original',
+    ]) ||
+    (/\b(letra|letras|texto|textos|fuente|taman\w*|hazla|hazlo|ponla|ponlo|baja\w*|sube|subir)\b/.test(t) &&
+      /\b(grande|aumenta\w*|sube|chica|chico|pequen\w*|normal|original|principio|maximo)\b/.test(t))
   ) {
     return 'font_size';
   }

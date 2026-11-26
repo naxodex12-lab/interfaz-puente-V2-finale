@@ -37,6 +37,45 @@ a:focus-visible {
   outline-offset: 2px;
 }
 
+/* Escalado real de tipografía (A / A+ / A++) sin inflar los recuadros ni romper el layout */
+html[data-font-size='large'] main :is([class*='text-[11'], [class*='text-[12'], [class*='text-[13']) {
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+html[data-font-size='large'] main :is([class*='text-[14'], [class*='text-[15'], [class*='text-[16'], .text-sm, .text-base) {
+  font-size: 18px;
+  line-height: 1.4;
+}
+html[data-font-size='large'] main :is([class*='text-[17'], [class*='text-[18'], [class*='text-[19'], [class*='text-[20'], .text-lg) {
+  font-size: 21px;
+  line-height: 1.3;
+}
+html[data-font-size='large'] main :is([class*='text-[22'], [class*='text-[24']) {
+  font-size: 26px;
+}
+html[data-font-size='large'] main :is([class*='text-[30'], [class*='text-[32'], [class*='text-[34']) {
+  font-size: 34px;
+}
+
+html[data-font-size='xlarge'] main :is([class*='text-[11'], [class*='text-[12'], [class*='text-[13']) {
+  font-size: 17.5px;
+  line-height: 1.35;
+}
+html[data-font-size='xlarge'] main :is([class*='text-[14'], [class*='text-[15'], [class*='text-[16'], .text-sm, .text-base) {
+  font-size: 20.5px;
+  line-height: 1.4;
+}
+html[data-font-size='xlarge'] main :is([class*='text-[17'], [class*='text-[18'], [class*='text-[19'], [class*='text-[20'], .text-lg) {
+  font-size: 24px;
+  line-height: 1.3;
+}
+html[data-font-size='xlarge'] main :is([class*='text-[22'], [class*='text-[24']) {
+  font-size: 29px;
+}
+html[data-font-size='xlarge'] main :is([class*='text-[30'], [class*='text-[32'], [class*='text-[34']) {
+  font-size: 37px;
+}
+
 body {
   font-family: var(--font-main);
   background-color: #dbe0ea;
