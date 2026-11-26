@@ -2641,7 +2641,7 @@ export default function App() {
               <div className="flex items-center min-h-[32px] min-w-0">
                 <BancoEstadoLogo
                   variant="official-asset"
-                  className="w-[118px] h-auto drop-shadow-sm select-none shrink-0"
+                  className="w-[100px] sm:w-[118px] h-auto drop-shadow-sm select-none shrink-0"
                 />
               </div>
 
