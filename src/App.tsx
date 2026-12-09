@@ -19,6 +19,7 @@ import { HamburgerMenu } from './components/HamburgerMenu';
 import { NativeTransferFlow } from './components/NativeTransferFlow';
 import { PayServicesView } from './components/PayServicesView';
 import { CardDetailView } from './components/CardDetailView';
+import { LoginScreen } from './components/LoginScreen';
 import { BiometricActionTrigger } from './components/widgets/BePassWidget';
 import { CONTACTS, DEFAULT_ORIGIN_ACCOUNT } from './data/contacts';
 import { INITIAL_UTILITY_BILLS, UtilityBill } from './data/services';
@@ -71,6 +72,7 @@ export default function App() {
   const [showNativeTransfer, setShowNativeTransfer] = useState(false);
   const [showPayServicesView, setShowPayServicesView] = useState(false);
   const [showCardDetailView, setShowCardDetailView] = useState(false);
+  const [isLoggedOut, setIsLoggedOut] = useState(false);
   const [returnToCardDetail, setReturnToCardDetail] = useState(false);
   const [securityInitialSubView, setSecurityInitialSubView] = useState<SecuritySubView>('menu');
   const [utilityBills, setUtilityBills] = useState<UtilityBill[]>(INITIAL_UTILITY_BILLS);
@@ -1379,6 +1381,36 @@ export default function App() {
         return;
       }
 
+      // 0a-logout. Confirmación por voz de cierre de sesión ("sí" / "no")
+      if (latestWidgetTypeRef.current === 'logout_confirm' && (yn === 'yes' || yn === 'no')) {
+        appendUserMessage(raw);
+        markLatestWidgetCompleted();
+        if (yn === 'yes') {
+          await speak(
+            'Hasta pronto, cerrando tu sesión de forma segura.',
+            'Hasta pronto, cerrando tu sesión de forma segura.'
+          );
+          welcomeActiveRef.current = false;
+          cancelSpeech();
+          stopListening();
+          setIsCopilotOpen(false);
+          setShowMovementsView(false);
+          setShowSecurityView(false);
+          setShowPayServicesView(false);
+          setShowCardDetailView(false);
+          setShowNativeTransfer(false);
+          setIsMenuOpen(false);
+          setIsLoggedOut(true);
+        } else {
+          await appendAssistantMessage(
+            '¡Perfecto! Seguimos aquí juntos. ¿Qué más te gustaría hacer hoy?',
+            'Perfecto, seguimos aquí juntos. ¿Qué más te gustaría hacer hoy?',
+            'none'
+          );
+        }
+        return;
+      }
+
       // 0a. Confirmación por voz del widget de modo alto contraste ("sí" / "no")
       if (latestWidgetTypeRef.current === 'contrast_confirm' && (yn === 'yes' || yn === 'no')) {
         appendUserMessage(raw);
@@ -1825,6 +1857,17 @@ export default function App() {
           '¡Tranquilo(a)! Cerrar sesión o salir de la aplicación jamás borra tu cuenta ni tu dinero; tu saldo sigue 100% protegido en BancoEstado.\n\nPara cerrar sesión, vuelve al Inicio, toca las tres rayitas (☰) arriba a la derecha y elige “Cerrar sesión”.',
           'Tranquilo, cerrar sesión o salir de la aplicación jamás borra tu cuenta ni tu dinero. Para cerrar sesión, toca las tres rayitas arriba a la derecha en Inicio y elige Cerrar sesión.',
           'none'
+        );
+        return;
+      }
+
+      // 0h10b. Intención de salir del banco / cerrar sesión -> pedir confirmación guiada
+      if (intent === 'want_logout') {
+        appendUserMessage(raw);
+        await appendAssistantMessage(
+          '¿Estás seguro(a) que deseas cerrar tu sesión de BancoEstado? Puedes cerrar sesión ahora o quedarte si quieres hacer algo más:',
+          '¿Estás seguro que deseas cerrar tu sesión de Banco Estado? Puedes confirmar abajo o decirme sí para cerrar sesión, o no si quieres hacer más cosas.',
+          'logout_confirm'
         );
         return;
       }
@@ -2425,8 +2468,16 @@ export default function App() {
         ref={phoneContainerRef}
         className="w-full relative bg-[#F4F6FA] overflow-hidden flex flex-col h-[100dvh] md:h-[min(840px,calc(100vh-24px))] md:my-3 md:rounded-[32px] md:shadow-[0_25px_60px_-15px_rgba(13,27,62,0.45)] md:border-[6px] md:border-slate-800 max-w-[440px]"
       >
-        {/* ================= VISTA 1: APLICACIÓN BANCOESTADO OFICIAL (INICIO / SALDOS Y MOVIMIENTOS) ================= */}
-        {!isCopilotOpen ? (
+        {/* ================= VISTA 0: PANTALLA POST-CIERRE DE SESIÓN (SOLO AL CERRAR SESIÓN) ================= */}
+        {isLoggedOut ? (
+          <LoginScreen
+            onLoginSuccess={() => {
+              setIsLoggedOut(false);
+              showToast('¡Bienvenido(a) nuevamente a BancoEstado!');
+            }}
+            onNotify={showToast}
+          />
+        ) : !isCopilotOpen ? (
           showMovementsView ? (
             <MovementsView
               balance={balance}
@@ -2447,6 +2498,16 @@ export default function App() {
                 isOpen={isMenuOpen}
                 onClose={() => setIsMenuOpen(false)}
                 onOpenSecurity={() => setShowSecurityView(true)}
+                onLogout={() => {
+                  setIsMenuOpen(false);
+                  setShowMovementsView(false);
+                  setShowSecurityView(false);
+                  setShowPayServicesView(false);
+                  setShowCardDetailView(false);
+                  setShowNativeTransfer(false);
+                  setIsCopilotOpen(false);
+                  setIsLoggedOut(true);
+                }}
                 onNotify={showToast}
               />
               <NativeTransferFlow
@@ -2837,6 +2898,32 @@ export default function App() {
                 await speak(
                   `Hola, ahora estoy hablando con la voz de ${label}. ¿Cómo me escuchas ahora?`,
                   `Hola, ahora estoy hablando con la voz de ${label}. ¿Cómo me escuchas ahora?`
+                );
+              }}
+              onConfirmLogout={async () => {
+                markLatestWidgetCompleted();
+                await speak(
+                  'Hasta pronto, cerrando tu sesión de forma segura.',
+                  'Hasta pronto, cerrando tu sesión de forma segura.'
+                );
+                welcomeActiveRef.current = false;
+                cancelSpeech();
+                stopListening();
+                setIsCopilotOpen(false);
+                setShowMovementsView(false);
+                setShowSecurityView(false);
+                setShowPayServicesView(false);
+                setShowCardDetailView(false);
+                setShowNativeTransfer(false);
+                setIsMenuOpen(false);
+                setIsLoggedOut(true);
+              }}
+              onStayAfterLogoutPrompt={async () => {
+                markLatestWidgetCompleted();
+                await appendAssistantMessage(
+                  '¡Perfecto! Seguimos aquí. ¿Qué más te gustaría hacer hoy?',
+                  'Perfecto, seguimos aquí. ¿Qué más te gustaría hacer hoy?',
+                  'none'
                 );
               }}
             />

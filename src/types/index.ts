@@ -42,6 +42,7 @@ export type WidgetType =
   | 'pay_services'
   | 'contrast_confirm'
   | 'voice_switcher'
+  | 'logout_confirm'
   | 'help_menu';
 
 export interface TimelineMessage {

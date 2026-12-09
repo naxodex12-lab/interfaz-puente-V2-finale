@@ -577,6 +577,7 @@ export type AssistantIntent =
   | 'biometric_fallback'
   | 'is_it_free'
   | 'logout_fear'
+  | 'want_logout'
   | 'app_tutorial'
   | 'help'
   | 'exit';
@@ -864,11 +865,9 @@ export function detectIntent(raw: string): AssistantIntent | null {
     return 'is_it_free';
   }
 
-  // 0g10. Miedo a cerrar sesión o perder el dinero
+  // 0g10. Miedo a cerrar sesión o perder el dinero vs intención real de salir / cerrar sesión
   if (
     hasAny(t, [
-      'como cierro sesion',
-      'cerrar sesion',
       'se pierde mi plata',
       'se borra mi plata',
       'si cierro la app',
@@ -876,6 +875,28 @@ export function detectIntent(raw: string): AssistantIntent | null {
     ])
   ) {
     return 'logout_fear';
+  }
+
+  if (
+    hasAny(t, [
+      'ya me quiero ir',
+      'me quiero ir',
+      'quiero irme',
+      'quiero salir del banco',
+      'salir del banco',
+      'salir de la app',
+      'salir de la aplicacion',
+      'cerrar sesion',
+      'cerrar mi sesion',
+      'cierra sesion',
+      'cierra mi sesion',
+      'desconectarme',
+      'ya termine me voy',
+      'me voy del banco',
+      'chao me voy',
+    ])
+  ) {
+    return 'want_logout';
   }
 
   // 0g11. Cómo usar la app / notificaciones

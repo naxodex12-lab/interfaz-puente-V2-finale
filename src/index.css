@@ -371,14 +371,16 @@ html.high-contrast .hc-copilot-header-back {
 
 /* 7. Botones de acción principales (Dorado brillante #FFD166 sobre tinta negra #070B14 = 14.2:1) */
 html.high-contrast button[class*="bg-[#29398E]"],
-html.high-contrast button[class*="bg-[#1B2A73]"] {
+html.high-contrast button[class*="bg-[#1B2A73]"],
+html.high-contrast button[class*="bg-[#3949AB]"] {
   background-color: #ffd166 !important;
   color: #070b14 !important;
   border: 2px solid #fff3b0 !important;
 }
 
 html.high-contrast button[class*="bg-[#29398E]"] *,
-html.high-contrast button[class*="bg-[#1B2A73]"] * {
+html.high-contrast button[class*="bg-[#1B2A73]"] *,
+html.high-contrast button[class*="bg-[#3949AB]"] * {
   color: #070b14 !important;
 }
 
@@ -416,14 +418,18 @@ html.high-contrast button[class*="bg-[#E8ECFB]"] * {
 }
 
 html.high-contrast button.bg-slate-100,
-html.high-contrast button.bg-slate-50 {
+html.high-contrast button.bg-slate-50,
+html.high-contrast button[class*="bg-[#E5E7EB]"],
+html.high-contrast button[class*="bg-[#DCE2F5]"] {
   background-color: #1e293b !important;
   color: #ffffff !important;
   border: 2px solid #94a3b8 !important;
 }
 
 html.high-contrast button.bg-slate-100 *,
-html.high-contrast button.bg-slate-50 * {
+html.high-contrast button.bg-slate-50 *,
+html.high-contrast button[class*="bg-[#E5E7EB]"] *,
+html.high-contrast button[class*="bg-[#DCE2F5]"] * {
   color: #ffffff !important;
 }
 

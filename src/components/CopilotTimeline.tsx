@@ -14,7 +14,11 @@ import { ReceiptWidget } from './widgets/ReceiptWidget';
 import { RecentMovementsWidget } from './widgets/RecentMovementsWidget';
 import { CardBlockWidget } from './widgets/CardBlockWidget';
 import { PayServicesWidget } from './widgets/PayServicesWidget';
-import { ContrastConfirmWidget, VoiceSwitchWidget } from './widgets/PreferenceConfirmWidget';
+import {
+  ContrastConfirmWidget,
+  VoiceSwitchWidget,
+  LogoutConfirmWidget,
+} from './widgets/PreferenceConfirmWidget';
 
 interface CopilotTimelineProps {
   messages: TimelineMessage[];
@@ -55,6 +59,8 @@ interface CopilotTimelineProps {
   onConfirmContrast: (enable: boolean) => void;
   onCancelContrast: () => void;
   onSelectVoice: (voice: 'es-CL-CatalinaNeural' | 'es-CL-LorenzoNeural') => void;
+  onConfirmLogout: () => void;
+  onStayAfterLogoutPrompt: () => void;
 }
 
 export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
@@ -96,6 +102,8 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
   onConfirmContrast,
   onCancelContrast,
   onSelectVoice,
+  onConfirmLogout,
+  onStayAfterLogoutPrompt,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const latestMessageRef = useRef<HTMLDivElement>(null);
@@ -399,6 +407,14 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
                       onSelectVoice={onSelectVoice}
                     />
                   )}
+
+                  {m.widgetType === 'logout_confirm' && (
+                    <LogoutConfirmWidget
+                      isCompleted={m.isCompleted}
+                      onConfirmLogout={onConfirmLogout}
+                      onStayAndContinue={onStayAfterLogoutPrompt}
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -408,8 +424,8 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
         <div className="h-2 shrink-0" />
       </div>
 
-      {/* Botón flotante accesible "Paso actual ↓" cuando el usuario sube a leer mensajes anteriores */}
-      {showScrollBottomBtn && (
+      {/* Botón flotante accesible "Paso actual ↓" cuando el usuario sube a leer mensajes anteriores (oculto en el comprobante final para no tapar la fecha/hora) */}
+      {showScrollBottomBtn && messages[messages.length - 1]?.widgetType !== 'receipt_card' && (
         <button
           onClick={() => {
             hapticTap();

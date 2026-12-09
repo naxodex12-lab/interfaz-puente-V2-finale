@@ -25,6 +25,7 @@ interface HamburgerMenuProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenSecurity: () => void;
+  onLogout?: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -109,6 +110,7 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
   isOpen,
   onClose,
   onOpenSecurity,
+  onLogout,
   onNotify,
 }) => {
   const [settingsExpanded, setSettingsExpanded] = useState(false);
@@ -433,7 +435,11 @@ export const HamburgerMenu: React.FC<HamburgerMenuProps> = ({
               onClick={() => {
                 hapticSuccess();
                 handleCloseAll();
-                onNotify('Sesión cerrada de forma segura.');
+                if (onLogout) {
+                  onLogout();
+                } else {
+                  onNotify('Sesión cerrada de forma segura.');
+                }
               }}
               className="w-full min-h-[46px] rounded-full bg-[#3949AB] hover:bg-[#2c3a8f] text-white font-bold text-[15px] shadow-xs transition-all active:scale-[0.98] cursor-pointer"
               type="button"
