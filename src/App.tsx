@@ -1386,11 +1386,12 @@ export default function App() {
         appendUserMessage(raw);
         markLatestWidgetCompleted();
         if (yn === 'yes') {
-          await speak(
+          welcomeActiveRef.current = false;
+          void speak(
             'Hasta pronto, cerrando tu sesión de forma segura.',
             'Hasta pronto, cerrando tu sesión de forma segura.'
           );
-          welcomeActiveRef.current = false;
+          await showHalo(850);
           cancelSpeech();
           stopListening();
           setIsCopilotOpen(false);
@@ -2498,8 +2499,9 @@ export default function App() {
                 isOpen={isMenuOpen}
                 onClose={() => setIsMenuOpen(false)}
                 onOpenSecurity={() => setShowSecurityView(true)}
-                onLogout={() => {
+                onLogout={async () => {
                   setIsMenuOpen(false);
+                  await showHalo(700);
                   setShowMovementsView(false);
                   setShowSecurityView(false);
                   setShowPayServicesView(false);
@@ -2902,11 +2904,12 @@ export default function App() {
               }}
               onConfirmLogout={async () => {
                 markLatestWidgetCompleted();
-                await speak(
+                welcomeActiveRef.current = false;
+                void speak(
                   'Hasta pronto, cerrando tu sesión de forma segura.',
                   'Hasta pronto, cerrando tu sesión de forma segura.'
                 );
-                welcomeActiveRef.current = false;
+                await showHalo(850);
                 cancelSpeech();
                 stopListening();
                 setIsCopilotOpen(false);
