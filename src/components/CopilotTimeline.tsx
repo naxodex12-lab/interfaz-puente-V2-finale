@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { Volume2, User, HelpCircle, ArrowDown, History } from 'lucide-react';
 import { TimelineMessage, Contact, TransactionReceipt, BankMovement, MovementFilter } from '../types';
 import { UtilityBill } from '../data/services';
@@ -61,117 +61,7 @@ interface CopilotTimelineProps {
   onSelectVoice: (voice: 'es-CL-CatalinaNeural' | 'es-CL-LorenzoNeural') => void;
   onConfirmLogout: () => void;
   onStayAfterLogoutPrompt: () => void;
-  isAssistantTyping?: boolean;
-  slowSpeech?: boolean;
 }
-
-/**
- * Revelado progresivo pausado y sincronizado con la cadencia de la voz del asistente
- * (sin saltos de altura ni CLS), con pausas naturales en signos de puntuación.
- * Tocar el texto muestra de inmediato el mensaje completo si el usuario prefiere leer antes.
- */
-const SmoothAssistantText: React.FC<{
-  text: string;
-  animate: boolean;
-  slowSpeech?: boolean;
-  onDone?: () => void;
-}> = ({ text, animate, slowSpeech = false, onDone }) => {
-  const tokens = useMemo(() => text.match(/\S+\s*/g) || [text], [text]);
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  const shouldAnimateRef = useRef(animate && !prefersReducedMotion && tokens.length > 1);
-  const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
-
-  const [visibleCount, setVisibleCount] = useState<number>(() =>
-    shouldAnimateRef.current ? 1 : tokens.length
-  );
-
-  useEffect(() => {
-    if (!shouldAnimateRef.current) {
-      setVisibleCount(tokens.length);
-      onDoneRef.current?.();
-      return;
-    }
-
-    let cancelled = false;
-    let timeoutId: number | null = null;
-    let current = 1;
-
-    // Cadencia equilibrada y fluida (~155 ms/palabra normal, ~215 ms en modo Lento)
-    const baseWordMs = slowSpeech ? 215 : 155;
-
-    const getDelayForToken = (token: string) => {
-      const trimmed = token.trimEnd();
-      let delay = baseWordMs;
-      if (token.includes('\n\n')) {
-        delay += 210;
-      } else if (token.includes('\n')) {
-        delay += 120;
-      } else if (/[.!?…]["”»)]*$/.test(trimmed)) {
-        delay += 150;
-      } else if (/[,;:—–]$/.test(trimmed)) {
-        delay += 75;
-      }
-      return delay;
-    };
-
-    const scheduleNext = () => {
-      if (cancelled || !shouldAnimateRef.current) return;
-      const prevToken = tokens[current - 1] || '';
-      const delay = getDelayForToken(prevToken);
-
-      timeoutId = window.setTimeout(() => {
-        if (cancelled || !shouldAnimateRef.current) return;
-        current += 1;
-        setVisibleCount(current);
-        if (current >= tokens.length) {
-          shouldAnimateRef.current = false;
-          onDoneRef.current?.();
-        } else {
-          scheduleNext();
-        }
-      }, delay);
-    };
-
-    scheduleNext();
-
-    return () => {
-      cancelled = true;
-      if (timeoutId !== null) window.clearTimeout(timeoutId);
-    };
-  }, [text, tokens, slowSpeech]);
-
-  const handleRevealAll = () => {
-    if (visibleCount < tokens.length) {
-      shouldAnimateRef.current = false;
-      setVisibleCount(tokens.length);
-      onDoneRef.current?.();
-    }
-  };
-
-  if (!shouldAnimateRef.current && visibleCount >= tokens.length) {
-    return <>{text}</>;
-  }
-
-  return (
-    <span onClick={handleRevealAll} className="cursor-pointer">
-      {tokens.map((token, i) => (
-        <span
-          key={i}
-          className={`transition-opacity duration-400 ease-out ${
-            i < visibleCount ? 'opacity-100' : 'opacity-0'
-          }`}
-        >
-          {token}
-        </span>
-      ))}
-    </span>
-  );
-};
 
 export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
   messages,
@@ -214,14 +104,11 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
   onSelectVoice,
   onConfirmLogout,
   onStayAfterLogoutPrompt,
-  isAssistantTyping = false,
-  slowSpeech = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const latestMessageRef = useRef<HTMLDivElement>(null);
   const latestWidgetRef = useRef<HTMLDivElement>(null);
   const isUserScrolledUpRef = useRef(false);
-  const revealedIdsRef = useRef<Set<string>>(new Set());
   const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false);
 
   const scrollToCurrentStep = useCallback((behavior: ScrollBehavior = 'smooth') => {
@@ -262,14 +149,14 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
     container.scrollTo({ top: clamped, behavior });
   }, []);
 
-  // Centrar suavemente el paso actual cuando llegan nuevos mensajes o el asistente está escribiendo
+  // Centrar suavemente el paso actual cuando llegan nuevos mensajes
   useEffect(() => {
     isUserScrolledUpRef.current = false;
     const timer = window.setTimeout(() => {
       requestAnimationFrame(() => scrollToCurrentStep('smooth'));
     }, 55);
     return () => window.clearTimeout(timer);
-  }, [messages, isAssistantTyping, scrollToCurrentStep]);
+  }, [messages, scrollToCurrentStep]);
 
   // Mantener centrada la tarjeta activa si su altura cambia dinámicamente (ej. al abrir cámara facial o monto manual)
   useEffect(() => {
@@ -321,12 +208,8 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
 
         {messages.map((m, idx) => {
           const isAssistant = m.sender === 'assistant';
-          const isLatest = !isAssistantTyping && idx === messages.length - 1;
-          const isSecondLatest = isAssistantTyping
-            ? idx === messages.length - 1
-            : idx === messages.length - 2;
-          const shouldRevealSmoothly =
-            isAssistant && isLatest && !revealedIdsRef.current.has(m.id);
+          const isLatest = idx === messages.length - 1;
+          const isSecondLatest = idx === messages.length - 2;
 
           // Gradación de opacidad (fade-out) para dar sentido de continuidad y foco en el paso actual
           const opacityStyle = isLatest
@@ -341,7 +224,7 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
               ref={isLatest ? latestMessageRef : undefined}
               className={`space-y-2.5 transition-opacity duration-500 ease-out ${opacityStyle} group`}
             >
-              {/* Burbuja de Mensaje */}
+              {/* Burbuja de Mensaje (aparece el globo completo con deslizamiento suave) */}
               <div
                 className={`flex items-start gap-2 ${
                   isAssistant ? 'justify-start' : 'justify-end'
@@ -369,18 +252,7 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
                   }`}
                 >
                   <div className="font-bold whitespace-pre-line font-['Nunito_Sans']">
-                    {isAssistant ? (
-                      <SmoothAssistantText
-                        text={m.text}
-                        animate={shouldRevealSmoothly}
-                        slowSpeech={slowSpeech}
-                        onDone={() => {
-                          revealedIdsRef.current.add(m.id);
-                        }}
-                      />
-                    ) : (
-                      m.text
-                    )}
+                    {m.text}
                   </div>
 
                   <div className="flex items-center justify-between gap-3 mt-2 pt-1.5 border-t border-white/15 text-[12.5px] text-slate-200">
@@ -548,31 +420,6 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
             </div>
           );
         })}
-
-        {/* Indicador suave de "Escribiendo..." mientras el asistente prepara su respuesta */}
-        {isAssistantTyping && (
-          <div
-            ref={latestMessageRef}
-            className="flex items-start gap-2 justify-start animate-assistant-msg-in"
-            role="status"
-            aria-live="polite"
-            aria-label="Asistente preparando respuesta"
-          >
-            <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-xs border mt-0.5 bg-[#102048] text-[#2EC4A4] border-teal-500/40 ring-2 ring-teal-500/20">
-              <HelpCircle className="w-4.5 h-4.5 stroke-[2.4]" />
-            </div>
-            <div className="hc-assistant-bubble bg-[#102048] text-white border border-slate-700/80 rounded-2xl rounded-tl-xs px-4 py-3 shadow-sm flex items-center gap-2.5">
-              <div className="flex items-center gap-1.5" aria-hidden="true">
-                <span className="w-2 h-2 rounded-full bg-[#5EEAD4] typing-dot-1" />
-                <span className="w-2 h-2 rounded-full bg-[#5EEAD4] typing-dot-2" />
-                <span className="w-2 h-2 rounded-full bg-[#5EEAD4] typing-dot-3" />
-              </div>
-              <span className="text-[13.5px] font-bold text-slate-200/90">
-                Escribiendo...
-              </span>
-            </div>
-          </div>
-        )}
 
         <div className="h-2 shrink-0" />
       </div>
