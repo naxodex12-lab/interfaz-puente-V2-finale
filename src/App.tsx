@@ -156,10 +156,39 @@ export default function App() {
 
   // Modo Copiloto Asistido: true cuando se abre el asistente
   const [isCopilotOpen, setIsCopilotOpen] = useState(false);
+  const [copilotMounted, setCopilotMounted] = useState(false);
+  const [copilotVisible, setCopilotVisible] = useState(false);
   const isCopilotOpenRef = useRef(false);
   useEffect(() => {
     isCopilotOpenRef.current = isCopilotOpen;
+    if (isCopilotOpen) {
+      setCopilotMounted(true);
+      let raf2 = 0;
+      const raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setCopilotVisible(true);
+        });
+      });
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        window.cancelAnimationFrame(raf2);
+      };
+    } else {
+      setCopilotVisible(false);
+      const timer = window.setTimeout(() => {
+        setCopilotMounted(false);
+      }, 340);
+      return () => window.clearTimeout(timer);
+    }
   }, [isCopilotOpen]);
+
+  // Al cerrar sesión, desmontar de inmediato el overlay del copiloto
+  useEffect(() => {
+    if (isLoggedOut) {
+      setCopilotVisible(false);
+      setCopilotMounted(false);
+    }
+  }, [isLoggedOut]);
 
   // Control de flujo de bienvenida y barge-in del usuario
   const welcomeActiveRef = useRef<boolean>(false);
@@ -2519,8 +2548,16 @@ export default function App() {
             }}
             onNotify={showToast}
           />
-        ) : !isCopilotOpen ? (
-          showMovementsView ? (
+        ) : (
+          <div className="flex-1 flex flex-col overflow-hidden relative">
+            {/* ================= VISTA 1: APP BANCOESTADO (PERMANECE MONTADA SIN SALTOS AL ENTRAR/SALIR DEL ASISTENTE) ================= */}
+            <div
+              aria-hidden={isCopilotOpen}
+              className={`flex-1 flex flex-col overflow-hidden relative ${
+                copilotVisible ? 'pointer-events-none' : ''
+              }`}
+            >
+              {showMovementsView ? (
             <MovementsView
               balance={balance}
               movements={movements}
@@ -2736,10 +2773,18 @@ export default function App() {
                 containerRef={phoneContainerRef}
               />
             </div>
-          )
-        ) : (
-          /* ================= VISTA 2: ASISTENTE GUIADO LIMPIO (MÁXIMO ESPACIO PARA LA CONVERSACIÓN) ================= */
-          <div className="flex-1 flex flex-col overflow-hidden relative bg-[#F4F6FA]">
+              )}
+            </div>
+
+            {/* ================= VISTA 2: ASISTENTE GUIADO LIMPIO (TRANSICIÓN SUAVE DE ENTRADA Y SALIDA) ================= */}
+            {copilotMounted && (
+              <div
+                className={`absolute inset-0 z-40 flex flex-col overflow-hidden bg-[#F4F6FA] transition-[opacity,transform] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  copilotVisible
+                    ? 'opacity-100 translate-y-0 duration-[360ms]'
+                    : 'opacity-0 translate-y-4 pointer-events-none duration-300'
+                }`}
+              >
             {/* Cabecera limpia de BancoEstado en la vista del asistente */}
             <div className="hc-brand-header bg-gradient-to-r from-[#F77F00] to-[#FF9A3C] text-white px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-xs shrink-0">
               <div className="flex items-center min-h-[32px] min-w-0">
@@ -3008,6 +3053,8 @@ export default function App() {
                 }
               }}
             />
+              </div>
+            )}
           </div>
         )}
 

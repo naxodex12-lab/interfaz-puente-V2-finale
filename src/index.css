@@ -170,19 +170,19 @@ body {
 }
 
 .animate-msg-in {
-  animation: msg-in 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: msg-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-assistant-msg-in {
-  animation: assistant-msg-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: assistant-msg-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-user-msg-in {
-  animation: user-msg-in 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: user-msg-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-widget-in {
-  animation: widget-in 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+  animation: widget-in 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
 }
 
 .typing-dot-1 { animation: typing-dot 1.6s ease-in-out 0s infinite; }

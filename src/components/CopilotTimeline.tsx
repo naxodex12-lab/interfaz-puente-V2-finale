@@ -66,8 +66,9 @@ interface CopilotTimelineProps {
 }
 
 /**
- * Revelado progresivo pausado y tranquilo palabra por palabra (sin saltos de altura ni CLS)
- * al ritmo sereno de la voz del asistente, pensado para adultos mayores.
+ * Revelado progresivo pausado y sincronizado con la cadencia de la voz del asistente
+ * (sin saltos de altura ni CLS), con pausas naturales en signos de puntuación.
+ * Tocar el texto muestra de inmediato el mensaje completo si el usuario prefiere leer antes.
  */
 const SmoothAssistantText: React.FC<{
   text: string;
@@ -96,43 +97,79 @@ const SmoothAssistantText: React.FC<{
       return;
     }
 
-    // Ritmo calmado y natural (~115 ms por palabra en normal, ~145 ms en modo Lento;
-    // en textos largos se ajusta suavemente entre 85 ms y 145 ms para acompañar la voz sin apurar)
-    const baseMs = slowSpeech ? 145 : 115;
-    const maxTotalMs = slowSpeech ? 6500 : 4800;
-    const stepMs = Math.max(85, Math.min(baseMs, Math.round(maxTotalMs / tokens.length)));
+    let cancelled = false;
+    let timeoutId: number | null = null;
     let current = 1;
 
-    const timer = window.setInterval(() => {
-      current += 1;
-      setVisibleCount(current);
-      if (current >= tokens.length) {
-        window.clearInterval(timer);
-        shouldAnimateRef.current = false;
-        onDoneRef.current?.();
-      }
-    }, stepMs);
+    // Cadencia natural alineada a la voz chilena (~260 ms/palabra normal, ~340 ms en modo Lento)
+    const baseWordMs = slowSpeech ? 340 : 260;
 
-    return () => window.clearInterval(timer);
-  }, [text, tokens.length, slowSpeech]);
+    const getDelayForToken = (token: string) => {
+      const trimmed = token.trimEnd();
+      let delay = baseWordMs;
+      if (token.includes('\n\n')) {
+        delay += 380;
+      } else if (token.includes('\n')) {
+        delay += 220;
+      } else if (/[.!?…]["”»)]*$/.test(trimmed)) {
+        delay += 280;
+      } else if (/[,;:—–]$/.test(trimmed)) {
+        delay += 140;
+      }
+      return delay;
+    };
+
+    const scheduleNext = () => {
+      if (cancelled || !shouldAnimateRef.current) return;
+      const prevToken = tokens[current - 1] || '';
+      const delay = getDelayForToken(prevToken);
+
+      timeoutId = window.setTimeout(() => {
+        if (cancelled || !shouldAnimateRef.current) return;
+        current += 1;
+        setVisibleCount(current);
+        if (current >= tokens.length) {
+          shouldAnimateRef.current = false;
+          onDoneRef.current?.();
+        } else {
+          scheduleNext();
+        }
+      }, delay);
+    };
+
+    scheduleNext();
+
+    return () => {
+      cancelled = true;
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+    };
+  }, [text, tokens, slowSpeech]);
+
+  const handleRevealAll = () => {
+    if (visibleCount < tokens.length) {
+      shouldAnimateRef.current = false;
+      setVisibleCount(tokens.length);
+      onDoneRef.current?.();
+    }
+  };
 
   if (!shouldAnimateRef.current && visibleCount >= tokens.length) {
     return <>{text}</>;
   }
 
   return (
-    <>
+    <span onClick={handleRevealAll} className="cursor-pointer">
       {tokens.map((token, i) => (
         <span
           key={i}
-          className={`transition-opacity duration-500 ease-out ${
+          className={`transition-opacity duration-700 ease-out ${
             i < visibleCount ? 'opacity-100' : 'opacity-0'
           }`}
         >
           {token}
         </span>
       ))}
-    </>
+    </span>
   );
 };
 
