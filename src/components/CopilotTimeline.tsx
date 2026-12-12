@@ -62,17 +62,19 @@ interface CopilotTimelineProps {
   onConfirmLogout: () => void;
   onStayAfterLogoutPrompt: () => void;
   isAssistantTyping?: boolean;
+  slowSpeech?: boolean;
 }
 
 /**
- * Revelado progresivo suave palabra por palabra (sin saltos de altura ni CLS)
- * para que las respuestas del asistente fluyan con calma en lugar de aparecer de golpe.
+ * Revelado progresivo pausado y tranquilo palabra por palabra (sin saltos de altura ni CLS)
+ * al ritmo sereno de la voz del asistente, pensado para adultos mayores.
  */
 const SmoothAssistantText: React.FC<{
   text: string;
   animate: boolean;
+  slowSpeech?: boolean;
   onDone?: () => void;
-}> = ({ text, animate, onDone }) => {
+}> = ({ text, animate, slowSpeech = false, onDone }) => {
   const tokens = useMemo(() => text.match(/\S+\s*/g) || [text], [text]);
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
@@ -94,7 +96,11 @@ const SmoothAssistantText: React.FC<{
       return;
     }
 
-    const stepMs = Math.max(20, Math.min(38, Math.round(1200 / tokens.length)));
+    // Ritmo calmado y natural (~115 ms por palabra en normal, ~145 ms en modo Lento;
+    // en textos largos se ajusta suavemente entre 85 ms y 145 ms para acompañar la voz sin apurar)
+    const baseMs = slowSpeech ? 145 : 115;
+    const maxTotalMs = slowSpeech ? 6500 : 4800;
+    const stepMs = Math.max(85, Math.min(baseMs, Math.round(maxTotalMs / tokens.length)));
     let current = 1;
 
     const timer = window.setInterval(() => {
@@ -108,7 +114,7 @@ const SmoothAssistantText: React.FC<{
     }, stepMs);
 
     return () => window.clearInterval(timer);
-  }, [text, tokens.length]);
+  }, [text, tokens.length, slowSpeech]);
 
   if (!shouldAnimateRef.current && visibleCount >= tokens.length) {
     return <>{text}</>;
@@ -119,7 +125,7 @@ const SmoothAssistantText: React.FC<{
       {tokens.map((token, i) => (
         <span
           key={i}
-          className={`transition-opacity duration-300 ease-out ${
+          className={`transition-opacity duration-500 ease-out ${
             i < visibleCount ? 'opacity-100' : 'opacity-0'
           }`}
         >
@@ -172,6 +178,7 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
   onConfirmLogout,
   onStayAfterLogoutPrompt,
   isAssistantTyping = false,
+  slowSpeech = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const latestMessageRef = useRef<HTMLDivElement>(null);
@@ -329,6 +336,7 @@ export const CopilotTimeline: React.FC<CopilotTimelineProps> = ({
                       <SmoothAssistantText
                         text={m.text}
                         animate={shouldRevealSmoothly}
+                        slowSpeech={slowSpeech}
                         onDone={() => {
                           revealedIdsRef.current.add(m.id);
                         }}
