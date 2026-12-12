@@ -186,6 +186,8 @@ export default function App() {
   const [isMicBlocked, setIsMicBlocked] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isLoadingHalo, setIsLoadingHalo] = useState(false);
+  const [isAssistantTyping, setIsAssistantTyping] = useState(false);
+  const typingGenRef = useRef(0);
 
   // Referencias de audio y reconocimiento
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
@@ -285,6 +287,8 @@ export default function App() {
   // Interrupción inmediata de voz (Barge-In) universal para Audio y SpeechSynthesis
   const cancelSpeech = useCallback(() => {
     speechGenerationRef.current += 1;
+    typingGenRef.current += 1;
+    setIsAssistantTyping(false);
     lastSpeechEndedAtRef.current = Date.now();
     isSpeakingRef.current = false;
 
@@ -822,7 +826,7 @@ export default function App() {
     [createUniqueId]
   );
 
-  // Agregar mensaje del asistente a la conversación
+  // Agregar mensaje del asistente a la conversación con pausa suave de "Escribiendo..."
   // Al terminar de hablar, permanece en espera tranquila ("TOCA PARA HABLAR") sin grabar automáticamente
   const appendAssistantMessage = useCallback(
     async (
@@ -831,6 +835,27 @@ export default function App() {
       widgetType: any = 'none',
       widgetData?: any
     ) => {
+      const myTypingGen = ++typingGenRef.current;
+
+      // Precargar el audio en paralelo mientras aparece el indicador suave de escritura
+      void fetchNaturalSpeechAudio(
+        spokenText || text,
+        assistantVoiceRef.current,
+        slowSpeechRef.current ? '-22%' : '-8%'
+      );
+
+      setIsAssistantTyping(true);
+      await new Promise((r) => setTimeout(r, 460));
+
+      if (myTypingGen !== typingGenRef.current || !isCopilotOpenRef.current) {
+        if (myTypingGen === typingGenRef.current) {
+          setIsAssistantTyping(false);
+        }
+        return;
+      }
+
+      setIsAssistantTyping(false);
+
       const newMsg: TimelineMessage = {
         id: createUniqueId('asst'),
         sender: 'assistant',
@@ -884,6 +909,22 @@ export default function App() {
       widgetType: 'none',
     };
 
+    const myTypingGen = ++typingGenRef.current;
+    setMessages([]);
+    setIsAssistantTyping(true);
+    void fetchNaturalSpeechAudio(
+      greetingMsg.spokenText || greetingMsg.text,
+      assistantVoiceRef.current,
+      slowSpeechRef.current ? '-22%' : '-8%'
+    );
+    await new Promise((r) => setTimeout(r, 380));
+
+    if (!welcomeActiveRef.current || !isCopilotOpenRef.current || myTypingGen !== typingGenRef.current) {
+      if (myTypingGen === typingGenRef.current) setIsAssistantTyping(false);
+      return;
+    }
+
+    setIsAssistantTyping(false);
     setMessages([greetingMsg]);
 
     // 2. El asistente pronuncia de inmediato el saludo de bienvenida
@@ -2780,6 +2821,7 @@ export default function App() {
             {/* Línea de tiempo conversacional con opacidad reducida en mensajes pasados */}
             <CopilotTimeline
               messages={messages}
+              isAssistantTyping={isAssistantTyping}
               contacts={CONTACTS}
               balance={balance}
               selectedContact={selectedContact}

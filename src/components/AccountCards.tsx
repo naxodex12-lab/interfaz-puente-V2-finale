@@ -177,14 +177,24 @@ export const AccountCards: React.FC<AccountCardsProps> = ({
   const updateActionsScrollButtons = useCallback(() => {
     const el = actionsScrollRef.current;
     if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 8);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+    // Mostrar la flecha izquierda solo cuando el usuario ya avanzó y al menos un cuadro quedó oculto a la izquierda
+    setCanScrollLeft(el.scrollLeft >= 40);
+    // Mostrar la flecha derecha solo si aún quedan cuadros ocultos hacia la derecha
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 20);
   }, []);
 
   useEffect(() => {
+    const el = actionsScrollRef.current;
+    if (el) {
+      el.scrollLeft = 0;
+    }
     updateActionsScrollButtons();
+    const rafId = window.requestAnimationFrame(updateActionsScrollButtons);
     window.addEventListener('resize', updateActionsScrollButtons);
-    return () => window.removeEventListener('resize', updateActionsScrollButtons);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', updateActionsScrollButtons);
+    };
   }, [updateActionsScrollButtons]);
 
   const scrollActionsBy = (direction: 'left' | 'right') => {
@@ -485,7 +495,7 @@ export const AccountCards: React.FC<AccountCardsProps> = ({
           <div
             ref={actionsScrollRef}
             onScroll={updateActionsScrollButtons}
-            className="flex gap-2.5 overflow-x-auto scrollbar-none snap-x snap-mandatory px-3.5 pb-1.5 scroll-smooth"
+            className="flex gap-2.5 overflow-x-auto scrollbar-none snap-x snap-proximity scroll-px-3.5 px-3.5 pb-1.5 scroll-smooth"
           >
             {QUICK_ACTIONS.map((action) => (
               <button
@@ -514,11 +524,11 @@ export const AccountCards: React.FC<AccountCardsProps> = ({
             ))}
           </div>
 
-          {/* Botón flecha izquierda */}
+          {/* Botón flecha izquierda (solo visible tras avanzar cuando quedan tarjetas ocultas a la izquierda) */}
           {canScrollLeft && (
             <button
               onClick={() => scrollActionsBy('left')}
-              className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#DCE2F7]/95 text-[#29398E] shadow-md flex items-center justify-center hover:bg-[#CFD8F5] active:scale-95 transition-all cursor-pointer z-10"
+              className="absolute left-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#DCE2F7]/95 text-[#29398E] shadow-md border border-white/80 flex items-center justify-center hover:bg-[#CFD8F5] active:scale-95 transition-all animate-pop-in cursor-pointer z-10"
               aria-label="Ver opciones anteriores"
               type="button"
             >
@@ -526,11 +536,11 @@ export const AccountCards: React.FC<AccountCardsProps> = ({
             </button>
           )}
 
-          {/* Botón flecha derecha */}
+          {/* Botón flecha derecha (solo visible mientras queden tarjetas por ver a la derecha) */}
           {canScrollRight && (
             <button
               onClick={() => scrollActionsBy('right')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#DCE2F7]/95 text-[#29398E] shadow-md flex items-center justify-center hover:bg-[#CFD8F5] active:scale-95 transition-all cursor-pointer z-10"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#DCE2F7]/95 text-[#29398E] shadow-md border border-white/80 flex items-center justify-center hover:bg-[#CFD8F5] active:scale-95 transition-all animate-pop-in cursor-pointer z-10"
               aria-label="Ver más opciones"
               type="button"
             >
