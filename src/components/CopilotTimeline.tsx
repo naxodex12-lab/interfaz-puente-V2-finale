@@ -101,20 +101,20 @@ const SmoothAssistantText: React.FC<{
     let timeoutId: number | null = null;
     let current = 1;
 
-    // Cadencia natural alineada a la voz chilena (~260 ms/palabra normal, ~340 ms en modo Lento)
-    const baseWordMs = slowSpeech ? 340 : 260;
+    // Cadencia equilibrada y fluida (~155 ms/palabra normal, ~215 ms en modo Lento)
+    const baseWordMs = slowSpeech ? 215 : 155;
 
     const getDelayForToken = (token: string) => {
       const trimmed = token.trimEnd();
       let delay = baseWordMs;
       if (token.includes('\n\n')) {
-        delay += 380;
+        delay += 210;
       } else if (token.includes('\n')) {
-        delay += 220;
+        delay += 120;
       } else if (/[.!?…]["”»)]*$/.test(trimmed)) {
-        delay += 280;
+        delay += 150;
       } else if (/[,;:—–]$/.test(trimmed)) {
-        delay += 140;
+        delay += 75;
       }
       return delay;
     };
@@ -162,7 +162,7 @@ const SmoothAssistantText: React.FC<{
       {tokens.map((token, i) => (
         <span
           key={i}
-          className={`transition-opacity duration-700 ease-out ${
+          className={`transition-opacity duration-400 ease-out ${
             i < visibleCount ? 'opacity-100' : 'opacity-0'
           }`}
         >

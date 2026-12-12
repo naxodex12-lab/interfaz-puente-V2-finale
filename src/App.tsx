@@ -874,7 +874,7 @@ export default function App() {
       );
 
       setIsAssistantTyping(true);
-      await new Promise((r) => setTimeout(r, 850));
+      await new Promise((r) => setTimeout(r, 620));
 
       if (myTypingGen !== typingGenRef.current || !isCopilotOpenRef.current) {
         if (myTypingGen === typingGenRef.current) {
@@ -946,7 +946,7 @@ export default function App() {
       assistantVoiceRef.current,
       slowSpeechRef.current ? '-22%' : '-8%'
     );
-    await new Promise((r) => setTimeout(r, 680));
+    await new Promise((r) => setTimeout(r, 480));
 
     if (!welcomeActiveRef.current || !isCopilotOpenRef.current || myTypingGen !== typingGenRef.current) {
       if (myTypingGen === typingGenRef.current) setIsAssistantTyping(false);
